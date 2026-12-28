@@ -704,12 +704,12 @@ export default function App() {
           className={`fixed inset-0 z-[100] flex items-center justify-center transition-opacity duration-500 ${
             splashFading ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
-          style={{ background: '#26050c' }}
+          style={{ background: '#27070d' }}
         >
           <img
-            src="./splash.jpg"
+            src="./splash.png"
             alt="PLANner 2027"
-            className="w-[78vmin] max-w-[440px] h-auto object-contain select-none"
+            className="w-[82vmin] max-w-[460px] h-auto object-contain select-none"
           />
         </div>
       )}
