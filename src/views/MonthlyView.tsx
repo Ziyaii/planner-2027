@@ -1,12 +1,11 @@
-import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import React from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { MonthlyEntry, PlannerData, PlannerEvent } from '../types';
 import {
   MONTHS_PT,
   fromDateKey,
   getMonthGrid,
   getOrderedWeekdayShorts,
-  toMonthKey,
 } from '../utils/dates';
 import { HandwrittenText } from '../components/HandwrittenText';
 
@@ -24,34 +23,19 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({
   selectedDate,
   onSelectDate,
   allEvents,
-  onUpdateMonthly,
   onToggleHabitDay,
 }) => {
   const cur = fromDateKey(selectedDate);
   const year = cur.getFullYear();
   const monthIndex = cur.getMonth();
-  const monthKey = toMonthKey(year, monthIndex);
-  const entry = data.monthly[monthKey] || { intention: '', goals: [], notes: '' };
   const cells = getMonthGrid(year, monthIndex, data.settings.weekStart);
   const weekdayShorts = getOrderedWeekdayShorts(data.settings.weekStart);
   const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
-
-  const [newGoal, setNewGoal] = useState('');
 
   const shiftMonth = (delta: number) => {
     const next = new Date(year, monthIndex + delta, 1);
     const dk = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-01`;
     onSelectDate(dk, false);
-  };
-
-  const handleAddGoal = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newGoal.trim()) return;
-    onUpdateMonthly(monthKey, (m) => ({
-      ...m,
-      goals: [...m.goals, { id: `mg-${Date.now()}`, text: newGoal.trim(), done: false }],
-    }));
-    setNewGoal('');
   };
 
   return (
@@ -180,19 +164,42 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({
         </div>
       </div>
 
-      {/* Bottom: Habit Mini-Tracker + Monthly Goals (directly inspired by bottom of Image 3's January .01 page!) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 planner-card p-5 space-y-3 overflow-x-auto">
+      {/* Bottom: Full-Width Proportional Habit Tracker */}
+      <div className="planner-card p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-2">
           <div className="text-xs uppercase tracking-[0.16em] font-semibold" style={{ color: 'var(--accent)' }}>
             Rastreador de Hábitos • {MONTHS_PT[monthIndex]}
           </div>
-          <div className="min-w-[520px] space-y-2">
-            {data.habits.map((h) => (
-              <div key={h.id} className="flex items-center gap-2">
-                <span className="w-28 sm:w-32 shrink-0 truncate text-xs font-medium" style={{ color: 'var(--text-primary)' }}>
-                  {h.name}
-                </span>
-                <div className="flex-1 grid gap-0.5" style={{ gridTemplateColumns: `repeat(${daysInMonth}, minmax(0, 1fr))` }}>
+          <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            Toque nos dias concluídos
+          </span>
+        </div>
+
+        <div className="space-y-4">
+          {data.habits.map((h) => {
+            const completedThisMonth = Array.from({ length: daysInMonth }, (_, i) => {
+              const dk = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`;
+              return h.completedDates[dk] ? 1 : 0;
+            }).reduce<number>((sum, v) => sum + v, 0);
+
+            return (
+              <div key={h.id} className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+                    {h.name}
+                  </span>
+                  <span
+                    className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                    style={{ background: 'var(--bg-card-soft)', color: 'var(--text-secondary)' }}
+                  >
+                    {completedThisMonth}/{daysInMonth}
+                  </span>
+                </div>
+
+                <div
+                  className="grid grid-cols-7 sm:grid-cols-11 md:grid-cols-[repeat(16,minmax(0,1fr))] xl:grid-cols-[repeat(var(--days),minmax(0,1fr))] gap-1.5 xl:gap-1"
+                  style={{ ['--days' as string]: daysInMonth }}
+                >
                   {Array.from({ length: daysInMonth }, (_, i) => {
                     const dk = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`;
                     const done = !!h.completedDates[dk];
@@ -200,11 +207,11 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({
                       <button
                         key={dk}
                         onClick={() => onToggleHabitDay(h.id, dk)}
-                        className="h-5 rounded-[4px] border text-[8px] flex items-center justify-center cursor-pointer transition"
+                        className="aspect-square rounded-lg border text-xs xl:text-[11px] font-medium flex items-center justify-center cursor-pointer transition"
                         style={{
                           borderColor: 'var(--border-strong)',
                           background: done ? 'var(--accent)' : 'transparent',
-                          color: done ? 'var(--accent-text)' : 'var(--text-muted)',
+                          color: done ? 'var(--accent-text)' : 'var(--text-secondary)',
                         }}
                         title={`${h.name} — dia ${i + 1}`}
                       >
@@ -214,56 +221,8 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({
                   })}
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="lg:col-span-5 planner-card p-5 space-y-3">
-          <div className="text-xs uppercase tracking-[0.16em] font-semibold" style={{ color: 'var(--accent)' }}>
-            Checklist do Mês
-          </div>
-          <form onSubmit={handleAddGoal} className="flex gap-2">
-            <input
-              type="text"
-              value={newGoal}
-              onChange={(e) => setNewGoal(e.target.value)}
-              placeholder="Adicionar meta de janeiro..."
-              className="flex-1 px-3 py-1.5 rounded-xl text-sm focus:outline-none"
-              style={{ background: 'var(--bg-card-soft)', color: 'var(--text-primary)' }}
-            />
-            <button
-              type="submit"
-              className="w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer"
-              style={{ background: 'var(--accent)', color: 'var(--accent-text)' }}
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-          </form>
-          <div className="space-y-2">
-            {entry.goals.map((g) => (
-              <button
-                key={g.id}
-                onClick={() =>
-                  onUpdateMonthly(monthKey, (m) => ({
-                    ...m,
-                    goals: m.goals.map((item) =>
-                      item.id === g.id ? { ...item, done: !item.done } : item
-                    ),
-                  }))
-                }
-                className="w-full flex items-center gap-2.5 text-left text-sm cursor-pointer"
-              >
-                <span
-                  className="w-4 h-4 rounded-full border-[1.6px] shrink-0"
-                  style={{
-                    borderColor: 'var(--accent)',
-                    background: g.done ? 'var(--accent)' : 'transparent',
-                  }}
-                />
-                <span className={g.done ? 'line-through opacity-55' : ''}>{g.text}</span>
-              </button>
-            ))}
-          </div>
+            );
+          })}
         </div>
       </div>
     </div>
