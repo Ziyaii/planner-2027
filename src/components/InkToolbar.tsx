@@ -96,7 +96,7 @@ export const InkToolbar: React.FC<InkToolbarProps> = ({
 
   return (
     <div
-      className="fixed bottom-20 md:bottom-4 left-1/2 -translate-x-1/2 z-40 flex flex-col gap-2 px-3.5 py-2.5 rounded-2xl shadow-2xl w-[94vw] max-w-[700px]"
+      className="fixed bottom-20 md:bottom-4 left-1/2 md:left-[calc(50%+32px)] -translate-x-1/2 z-40 flex flex-col gap-2 px-3.5 py-2.5 rounded-2xl shadow-2xl w-[94vw] md:w-[calc(100vw-96px)] max-w-[660px]"
       style={{
         background: 'var(--bg-card)',
         border: '1px solid var(--border-strong)',

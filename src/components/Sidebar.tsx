@@ -339,7 +339,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           ))}
         </div>
         <div className="grid grid-cols-7 gap-0.5 text-center">
-          {miniCells.slice(0, 35).map((cell) => {
+          {miniCells.map((cell) => {
             const isSelected = cell.dateKey === selectedDate;
             const hasEvent = eventDatesSet.has(cell.dateKey);
             return (
