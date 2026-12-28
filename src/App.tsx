@@ -10,12 +10,15 @@ import type {
   WeeklyEntry,
 } from './types';
 import {
+  LOCAL_MIRROR_KEY,
   createInitialData,
   exportAllBackup,
+  getModifiedMs,
   importAllBackup,
   loadCustomFontFile,
   loadPageInk,
   loadPlannerData,
+  normalizeLoadedData,
   registerUploadedFont,
   savePageInk,
   savePlannerData,
@@ -82,7 +85,8 @@ export default function App() {
   const saveTimerRef = useRef<number | null>(null);
   const cloudTimerRef = useRef<number | null>(null);
   const suppressCloudUploadRef = useRef(false);
-  const skipFirstSaveRef = useRef(true);
+  const skipNextSaveRef = useRef(true);
+  const dirtyRef = useRef(false);
   const latestDataRef = useRef<PlannerData>(data);
   const lastLocalModifiedMsRef = useRef<number>(0);
   const mainRef = useRef<HTMLElement | null>(null);
@@ -120,7 +124,8 @@ export default function App() {
           ? Date.parse(saved.settings.lastLocalModifiedAt) || 0
           : 0;
         latestDataRef.current = saved;
-        skipFirstSaveRef.current = true;
+        skipNextSaveRef.current = true;
+        dirtyRef.current = false;
         setData(saved);
         setLoaded(true);
       }
@@ -130,17 +135,42 @@ export default function App() {
     };
   }, []);
 
-  // Auto-save planner data locally + debounced cloud backup to Google Drive when signed in
+  // Live cross-tab sync: if another browser tab edits the planner, immediately sync this tab so old tabs NEVER overwrite newer work
   useEffect(() => {
     if (!loaded) return;
-    if (skipFirstSaveRef.current) {
-      skipFirstSaveRef.current = false;
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== LOCAL_MIRROR_KEY || !e.newValue) return;
+      try {
+        const incoming = JSON.parse(e.newValue) as PlannerData;
+        const incomingMs = getModifiedMs(incoming);
+        if (incomingMs > lastLocalModifiedMsRef.current) {
+          const normalized = normalizeLoadedData(incoming, createInitialData());
+          lastLocalModifiedMsRef.current = incomingMs;
+          latestDataRef.current = normalized;
+          skipNextSaveRef.current = true;
+          dirtyRef.current = false;
+          setData(normalized);
+        }
+      } catch {
+        // ignore malformed storage events
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [loaded]);
+
+  // Instant local save on every edit + debounced cloud backup to Google Drive when signed in
+  useEffect(() => {
+    if (!loaded) return;
+    if (skipNextSaveRef.current) {
+      skipNextSaveRef.current = false;
       latestDataRef.current = data;
       return;
     }
 
-    const nowIso = new Date().toISOString();
-    lastLocalModifiedMsRef.current = Date.now();
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    lastLocalModifiedMsRef.current = nowMs;
     const stamped: PlannerData = {
       ...data,
       settings: {
@@ -149,11 +179,12 @@ export default function App() {
       },
     };
     latestDataRef.current = stamped;
+    dirtyRef.current = true;
 
+    // Save immediately (synchronously to localStorage + async to IndexedDB) so even instant reloads keep 100% of edits
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = window.setTimeout(() => {
-      savePlannerData(latestDataRef.current);
-    }, 150);
+    savePlannerData(stamped);
+    dirtyRef.current = false;
 
     if (googleToken && !suppressCloudUploadRef.current) {
       if (cloudTimerRef.current) window.clearTimeout(cloudTimerRef.current);
@@ -169,7 +200,7 @@ export default function App() {
     suppressCloudUploadRef.current = false;
   }, [data, loaded, googleToken]);
 
-  // Flush pending local save immediately whenever the user minimizes, switches tabs, or closes the app
+  // Only flush if THIS tab actually has an unsaved local edit pending (never let an idle old tab overwrite newer data!)
   useEffect(() => {
     if (!loaded) return;
     const flushNow = () => {
@@ -177,8 +208,9 @@ export default function App() {
         window.clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
       }
-      if (!skipFirstSaveRef.current) {
+      if (dirtyRef.current) {
         savePlannerData(latestDataRef.current);
+        dirtyRef.current = false;
       }
     };
     const onVisibility = () => {
@@ -770,7 +802,19 @@ export default function App() {
         isSyncing={isSyncing}
         statusMessage={syncMessage}
         data={data}
-        onRestoreBackup={(restored) => setData(restored)}
+        onRestoreBackup={(restored) => {
+          const stamped: PlannerData = {
+            ...restored,
+            settings: {
+              ...restored.settings,
+              lastLocalModifiedAt: new Date().toISOString(),
+            },
+          };
+          savePlannerData(stamped, { force: true });
+          lastLocalModifiedMsRef.current = Date.now();
+          skipNextSaveRef.current = true;
+          setData(stamped);
+        }}
       />
 
       <PdfDownloadModal open={pdfModalOpen} onClose={() => setPdfModalOpen(false)} />

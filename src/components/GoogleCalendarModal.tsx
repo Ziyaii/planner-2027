@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Calendar, Cloud, CloudDownload, CloudUpload, Download, RefreshCw, Upload, X } from 'lucide-react';
 import type { GoogleCalendarSettings, PlannerData } from '../types';
-import { exportAllBackup, importAllBackup } from '../utils/storage';
+import { exportAllBackup, importAllBackup, listLocalSnapshots } from '../utils/storage';
 
 interface GoogleCalendarModalProps {
   open: boolean;
@@ -227,6 +227,49 @@ export const GoogleCalendarModal: React.FC<GoogleCalendarModalProps> = ({
               </label>
             </div>
             {backupMsg && <div className="text-xs font-medium" style={{ color: 'var(--accent)' }}>{backupMsg}</div>}
+
+            {/* Automatic Local Recovery Snapshots */}
+            {(() => {
+              const snaps = listLocalSnapshots();
+              if (snaps.length === 0) return null;
+              return (
+                <div className="pt-2 space-y-1.5">
+                  <div className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                    Pontos de recuperação automática neste aparelho:
+                  </div>
+                  <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                    {snaps.map((snap) => (
+                      <div
+                        key={snap.savedAt}
+                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs"
+                        style={{ background: 'var(--bg-card-soft)' }}
+                      >
+                        <span style={{ color: 'var(--text-secondary)' }}>
+                          {new Date(snap.savedAt).toLocaleString('pt-BR', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}{' '}
+                          • {snap.subjectCount} matérias • {snap.financeCount} finanças
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onRestoreBackup(snap.data);
+                            setBackupMsg('Ponto de recuperação restaurado!');
+                          }}
+                          className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
+                          style={{ background: 'var(--accent)', color: 'var(--accent-text)' }}
+                        >
+                          Restaurar
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       </div>

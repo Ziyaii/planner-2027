@@ -291,7 +291,16 @@ export function createInitialData(): PlannerData {
   };
 }
 
-const LOCAL_MIRROR_KEY = 'planner_2027_data_mirror_v1';
+export const LOCAL_MIRROR_KEY = 'planner_2027_data_mirror_v1';
+const LOCAL_SNAPSHOTS_KEY = 'planner_2027_snapshots_v1';
+const MAX_LOCAL_SNAPSHOTS = 8;
+
+export interface LocalSnapshot {
+  savedAt: string;
+  subjectCount: number;
+  financeCount: number;
+  data: PlannerData;
+}
 
 function readLocalMirror(): PlannerData | undefined {
   try {
@@ -305,14 +314,54 @@ function readLocalMirror(): PlannerData | undefined {
   }
 }
 
-function getModifiedMs(d?: PlannerData): number {
+export function getModifiedMs(d?: PlannerData): number {
   const ts = d?.settings?.lastLocalModifiedAt;
   if (!ts) return 0;
   const ms = Date.parse(ts);
   return Number.isFinite(ms) ? ms : 0;
 }
 
-function normalizeLoadedData(saved: PlannerData, initial: PlannerData): PlannerData {
+export function listLocalSnapshots(): LocalSnapshot[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_SNAPSHOTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as LocalSnapshot[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function maybeRecordSnapshot(payload: PlannerData): void {
+  try {
+    const now = Date.now();
+    const existing = listLocalSnapshots();
+    const latest = existing[0];
+    const latestMs = latest ? Date.parse(latest.savedAt) || 0 : 0;
+    const subjectCount = Array.isArray(payload.schoolSubjects) ? payload.schoolSubjects.length : 0;
+    const financeCount = Array.isArray(payload.finances) ? payload.finances.length : 0;
+
+    // Record a new snapshot if > 2 minutes passed OR subject/finance count changed
+    const countsChanged =
+      !latest ||
+      latest.subjectCount !== subjectCount ||
+      latest.financeCount !== financeCount;
+    if (!countsChanged && now - latestMs < 120_000) return;
+
+    const snap: LocalSnapshot = {
+      savedAt: payload.settings.lastLocalModifiedAt || new Date(now).toISOString(),
+      subjectCount,
+      financeCount,
+      data: payload,
+    };
+    const next = [snap, ...existing].slice(0, MAX_LOCAL_SNAPSHOTS);
+    localStorage.setItem(LOCAL_SNAPSHOTS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage quota errors for rolling snapshots
+  }
+}
+
+export function normalizeLoadedData(saved: PlannerData, initial: PlannerData): PlannerData {
   const hw = {
     ...initial.settings.handwriting,
     ...(saved.settings?.handwriting || {}),
@@ -395,7 +444,10 @@ export async function loadPlannerData(): Promise<PlannerData> {
   return normalizeLoadedData(chosen, initial);
 }
 
-export async function savePlannerData(data: PlannerData): Promise<void> {
+export async function savePlannerData(
+  data: PlannerData,
+  options?: { force?: boolean }
+): Promise<void> {
   const payload: PlannerData = {
     ...data,
     settings: {
@@ -403,11 +455,23 @@ export async function savePlannerData(data: PlannerData): Promise<void> {
       lastLocalModifiedAt: data.settings.lastLocalModifiedAt || new Date().toISOString(),
     },
   };
-  // Always write synchronous localStorage mirror immediately so fast app closes/updates never lose data
+
+  // Guard against a stale/old browser tab overwriting newer edits saved by another tab
+  if (!options?.force) {
+    const existingMirror = readLocalMirror();
+    const existingMs = getModifiedMs(existingMirror);
+    const incomingMs = getModifiedMs(payload);
+    if (existingMs > 0 && incomingMs > 0 && existingMs > incomingMs + 50) {
+      return;
+    }
+  }
+
+  // Always write synchronous localStorage mirror immediately so instant reloads/closes never lose edits
   try {
     const serialized = JSON.stringify(payload);
     localStorage.setItem(LOCAL_MIRROR_KEY, serialized);
     localStorage.setItem(PLANNER_DATA_KEY, serialized);
+    maybeRecordSnapshot(payload);
   } catch {
     // ignore quota errors; IndexedDB below handles large payloads
   }
@@ -514,11 +578,18 @@ export async function importAllBackup(jsonText: string): Promise<PlannerData> {
     throw new Error('Arquivo de backup inválido.');
   }
   const normalized = normalizeLoadedData(parsed.data, createInitialData());
-  await savePlannerData(normalized);
+  const stamped: PlannerData = {
+    ...normalized,
+    settings: {
+      ...normalized.settings,
+      lastLocalModifiedAt: new Date().toISOString(),
+    },
+  };
+  await savePlannerData(stamped, { force: true });
   if (parsed.inkMap) {
     for (const [k, strokes] of Object.entries(parsed.inkMap)) {
       await savePageInk(k, strokes);
     }
   }
-  return normalized;
+  return stamped;
 }
