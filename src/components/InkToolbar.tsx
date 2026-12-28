@@ -64,18 +64,18 @@ export const InkToolbar: React.FC<InkToolbarProps> = ({
 }) => {
   if (!active) {
     return (
-      <div className="fixed bottom-20 right-4 md:bottom-5 md:right-5 z-40 flex items-center gap-2">
+      <div className="fixed bottom-20 right-3.5 md:bottom-5 md:right-5 z-40 flex items-center gap-2">
         <button
           onClick={onToggleActive}
-          className="flex items-center gap-2 px-3.5 py-2.5 md:px-4 md:py-3 rounded-full shadow-lg transition-transform active:scale-95 cursor-pointer"
+          className="flex items-center justify-center gap-2 w-11 h-11 md:w-auto md:h-auto md:px-4 md:py-3 rounded-full shadow-lg transition-transform active:scale-95 cursor-pointer"
           style={{
             background: 'var(--accent)',
             color: 'var(--accent-text)',
           }}
-          title="Ativar escrita à mão com a caneta do tablet"
+          title="Ativar escrita à mão"
         >
           <PenTool className="w-4 h-4" />
-          <span className="text-xs md:text-sm font-semibold">Escrever à mão</span>
+          <span className="hidden md:inline text-sm font-semibold">Escrever à mão</span>
           {strokeCount > 0 && (
             <span
               className="text-[11px] px-1.5 py-0.5 rounded-full font-semibold"

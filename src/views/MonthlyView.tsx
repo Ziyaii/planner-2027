@@ -189,7 +189,7 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({
           <div className="min-w-[520px] space-y-2">
             {data.habits.map((h) => (
               <div key={h.id} className="flex items-center gap-2">
-                <span className="w-32 truncate text-xs font-medium" style={{ color: 'var(--text-primary)' }}>
+                <span className="w-28 sm:w-32 shrink-0 truncate text-xs font-medium" style={{ color: 'var(--text-primary)' }}>
                   {h.name}
                 </span>
                 <div className="flex-1 grid gap-0.5" style={{ gridTemplateColumns: `repeat(${daysInMonth}, minmax(0, 1fr))` }}>

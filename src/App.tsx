@@ -72,6 +72,11 @@ export default function App() {
   const saveTimerRef = useRef<number | null>(null);
   const cloudTimerRef = useRef<number | null>(null);
   const suppressCloudUploadRef = useRef(false);
+  const mainRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [activeView]);
 
   const pageKey = useMemo(() => {
     if (activeView === 'diario') return `daily-${selectedDate}`;
@@ -463,7 +468,10 @@ export default function App() {
         />
 
         {/* Scrollable Main Planner Sheet + Transparent Vector Ink Overlay */}
-        <main className="flex-1 min-w-0 h-full overflow-y-auto overflow-x-hidden relative pt-14 pb-20 md:pt-0 md:pb-0">
+        <main
+          ref={mainRef}
+          className="flex-1 min-w-0 h-full overflow-y-auto overflow-x-hidden relative pt-14 pb-20 md:pt-0 md:pb-0"
+        >
           <div className="relative min-h-full max-w-6xl mx-auto px-3 sm:px-6 md:px-7 py-4 md:py-5">
             {activeView === 'inicio' && (
               <DashboardView
