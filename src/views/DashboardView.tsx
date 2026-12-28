@@ -8,7 +8,6 @@ import {
   Compass,
   Download,
   ExternalLink,
-  Feather,
   GraduationCap,
   NotebookPen,
   Wallet,
@@ -24,7 +23,6 @@ interface DashboardViewProps {
   allEvents: PlannerEvent[];
   onSelectView: (v: ViewId) => void;
   onSelectDate: (dateKey: string, jumpToDaily?: boolean) => void;
-  onOpenHandwriting: () => void;
   onOpenCalendarSettings: () => void;
   onOpenPdfExport: () => void;
 }
@@ -35,7 +33,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   allEvents,
   onSelectView,
   onSelectDate,
-  onOpenHandwriting,
   onOpenCalendarSettings,
   onOpenPdfExport,
 }) => {
@@ -88,14 +85,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           >
             <Download className="w-3.5 h-3.5" />
             <span>Baixar PDF Samsung Notes</span>
-          </button>
-          <button
-            onClick={onOpenHandwriting}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-medium transition cursor-pointer border"
-            style={{ borderColor: 'var(--border-strong)', color: 'var(--accent)' }}
-          >
-            <Feather className="w-3.5 h-3.5" />
-            <span>Minha Letra</span>
           </button>
           <button
             onClick={onOpenCalendarSettings}

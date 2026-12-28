@@ -28,8 +28,6 @@ interface DailyViewProps {
   onAddEvent: (ev: Omit<PlannerEvent, 'id' | 'source'>) => Promise<void>;
   onDeleteEvent: (id: string) => void;
   onToggleHourly: () => void;
-  onToggleTaskFont: () => void;
-  onToggleCalendarFont: () => void;
   onSyncGoogle: () => void;
   isSyncing: boolean;
 }
@@ -53,8 +51,6 @@ export const DailyView: React.FC<DailyViewProps> = ({
   onAddEvent,
   onDeleteEvent,
   onToggleHourly,
-  onToggleTaskFont,
-  onToggleCalendarFont,
   onSyncGoogle,
   isSyncing,
 }) => {
@@ -106,16 +102,8 @@ export const DailyView: React.FC<DailyViewProps> = ({
     entry.focus[2] || '',
   ];
 
-  // Ensure at least 10 visual bubble rows for stylus writing too!
+  // Ensure at least 7 visual bubble rows for stylus writing too!
   const blankBubbleCount = Math.max(0, 7 - entry.tasks.length);
-  const hasCustomHandwriting =
-    data.settings.handwriting.source === 'drawn' ||
-    data.settings.handwriting.source === 'uploaded' ||
-    Boolean(data.settings.handwriting.presetEnabled);
-  const usingHandwritingForTasks =
-    data.settings.handwriting.enabledForTasks && hasCustomHandwriting;
-  const usingHandwritingForCalendar =
-    data.settings.handwriting.enabledForCalendar && hasCustomHandwriting;
 
   return (
     <div className="space-y-5 pb-24">
@@ -277,27 +265,12 @@ export const DailyView: React.FC<DailyViewProps> = ({
                   Toque na bolinha para preencher ou pinte direto com a S Pen
                 </p>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onToggleTaskFont}
-                  className="text-[11px] font-medium px-2.5 py-1 rounded-full border transition cursor-pointer"
-                  style={{
-                    background: usingHandwritingForTasks ? 'var(--accent)' : 'var(--bg-card-soft)',
-                    color: usingHandwritingForTasks ? 'var(--accent-text)' : 'var(--accent)',
-                    borderColor: 'var(--border-subtle)',
-                  }}
-                  title="Alternar entre fonte normal e sua letra na checklist"
-                >
-                  {usingHandwritingForTasks ? 'Letra: Minha Letra' : 'Letra: Normal'}
-                </button>
-                <span
-                  className="text-xs font-semibold px-2.5 py-1 rounded-full"
-                  style={{ background: 'var(--bg-card-soft)', color: 'var(--accent)' }}
-                >
-                  {entry.tasks.filter((t) => t.done).length}/{entry.tasks.length}
-                </span>
-              </div>
+              <span
+                className="text-xs font-semibold px-2.5 py-1 rounded-full"
+                style={{ background: 'var(--bg-card-soft)', color: 'var(--accent)' }}
+              >
+                {entry.tasks.filter((t) => t.done).length}/{entry.tasks.length}
+              </span>
             </div>
 
             <form onSubmit={handleAddTask} className="flex items-center gap-2">
@@ -413,27 +386,12 @@ export const DailyView: React.FC<DailyViewProps> = ({
                   Eventos do Google Agenda e compromissos do dia
                 </p>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onToggleCalendarFont}
-                  className="text-[11px] font-medium px-2.5 py-1 rounded-full border transition cursor-pointer"
-                  style={{
-                    background: usingHandwritingForCalendar ? 'var(--accent)' : 'var(--bg-card-soft)',
-                    color: usingHandwritingForCalendar ? 'var(--accent-text)' : 'var(--accent)',
-                    borderColor: 'var(--border-subtle)',
-                  }}
-                  title="Alternar entre fonte normal e sua letra nos compromissos"
-                >
-                  {usingHandwritingForCalendar ? 'Letra: Minha Letra' : 'Letra: Normal'}
-                </button>
-                <span
-                  className="text-[11px] px-2.5 py-1 rounded-full font-medium"
-                  style={{ background: 'var(--blue-surface)', color: 'var(--blue-surface-text)' }}
-                >
-                  {dayEvents.length} {dayEvents.length === 1 ? 'evento' : 'eventos'}
-                </span>
-              </div>
+              <span
+                className="text-[11px] px-2.5 py-1 rounded-full font-medium"
+                style={{ background: 'var(--blue-surface)', color: 'var(--blue-surface-text)' }}
+              >
+                {dayEvents.length} {dayEvents.length === 1 ? 'evento' : 'eventos'}
+              </span>
             </div>
 
         {/* Quick Add Event */}

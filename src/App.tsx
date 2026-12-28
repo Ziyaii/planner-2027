@@ -39,7 +39,6 @@ import { MonthlyView } from './views/MonthlyView';
 import { AnnualView } from './views/AnnualView';
 import { SchoolView } from './views/SchoolView';
 import { ExtrasView } from './views/ExtrasView';
-import { HandwritingModal } from './components/HandwritingModal';
 import { GoogleCalendarModal } from './components/GoogleCalendarModal';
 import { PdfDownloadModal } from './components/PdfDownloadModal';
 
@@ -50,7 +49,6 @@ export default function App() {
   const [selectedDate, setSelectedDate] = useState('2027-01-01');
 
   // Modals & Mobile Drawer
-  const [handwritingOpen, setHandwritingOpen] = useState(false);
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -460,7 +458,6 @@ export default function App() {
           mobileDrawerOpen={mobileDrawerOpen}
           onToggleMobileDrawer={() => setMobileDrawerOpen((v) => !v)}
           onCloseMobileDrawer={() => setMobileDrawerOpen(false)}
-          onOpenHandwriting={() => setHandwritingOpen(true)}
           onOpenCalendarSettings={() => setCalendarModalOpen(true)}
           onOpenPdfExport={() => setPdfModalOpen(true)}
           googleConnected={!!googleToken || !!data.settings.googleCalendar.connectedEmail}
@@ -480,7 +477,6 @@ export default function App() {
                 allEvents={allEvents}
                 onSelectView={setActiveView}
                 onSelectDate={handleSelectDate}
-                onOpenHandwriting={() => setHandwritingOpen(true)}
                 onOpenCalendarSettings={() => setCalendarModalOpen(true)}
                 onOpenPdfExport={() => setPdfModalOpen(true)}
               />
@@ -509,48 +505,6 @@ export default function App() {
                     },
                   }))
                 }
-                onToggleTaskFont={() => {
-                  const hw = data.settings.handwriting;
-                  const hasCustom =
-                    hw.source === 'drawn' ||
-                    hw.source === 'uploaded' ||
-                    Boolean(hw.presetEnabled);
-                  if (!hw.enabledForTasks && !hasCustom) {
-                    setHandwritingOpen(true);
-                    return;
-                  }
-                  setData((prev) => ({
-                    ...prev,
-                    settings: {
-                      ...prev.settings,
-                      handwriting: {
-                        ...prev.settings.handwriting,
-                        enabledForTasks: !prev.settings.handwriting.enabledForTasks,
-                      },
-                    },
-                  }));
-                }}
-                onToggleCalendarFont={() => {
-                  const hw = data.settings.handwriting;
-                  const hasCustom =
-                    hw.source === 'drawn' ||
-                    hw.source === 'uploaded' ||
-                    Boolean(hw.presetEnabled);
-                  if (!hw.enabledForCalendar && !hasCustom) {
-                    setHandwritingOpen(true);
-                    return;
-                  }
-                  setData((prev) => ({
-                    ...prev,
-                    settings: {
-                      ...prev.settings,
-                      handwriting: {
-                        ...prev.settings.handwriting,
-                        enabledForCalendar: !prev.settings.handwriting.enabledForCalendar,
-                      },
-                    },
-                  }));
-                }}
                 onSyncGoogle={handleSyncNow}
                 isSyncing={isSyncing}
               />
@@ -704,19 +658,6 @@ export default function App() {
       />
 
       {/* Modals */}
-      <HandwritingModal
-        open={handwritingOpen}
-        onClose={() => setHandwritingOpen(false)}
-        config={data.settings.handwriting}
-        theme={data.settings.theme}
-        onChange={(hw) =>
-          setData((prev) => ({
-            ...prev,
-            settings: { ...prev.settings, handwriting: hw },
-          }))
-        }
-      />
-
       <GoogleCalendarModal
         open={calendarModalOpen}
         onClose={() => setCalendarModalOpen(false)}

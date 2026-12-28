@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Compass,
   Download,
-  Feather,
   GraduationCap,
   Home,
   LayoutGrid,
@@ -41,7 +40,6 @@ interface SidebarProps {
   mobileDrawerOpen: boolean;
   onToggleMobileDrawer: () => void;
   onCloseMobileDrawer: () => void;
-  onOpenHandwriting: () => void;
   onOpenCalendarSettings: () => void;
   onOpenPdfExport: () => void;
   googleConnected: boolean;
@@ -68,7 +66,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   mobileDrawerOpen,
   onToggleMobileDrawer,
   onCloseMobileDrawer,
-  onOpenHandwriting,
   onOpenCalendarSettings,
   onOpenPdfExport,
   googleConnected,
@@ -411,14 +408,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <Download className="w-4 h-4" />
           </button>
           <button
-            onClick={onOpenHandwriting}
-            className="w-9 h-9 rounded-xl flex items-center justify-center border cursor-pointer"
-            style={{ borderColor: 'var(--border-subtle)', color: 'var(--accent)' }}
-            title="Estúdio Minha Letra"
-          >
-            <Feather className="w-4 h-4" />
-          </button>
-          <button
             onClick={onOpenCalendarSettings}
             className="relative w-9 h-9 rounded-xl flex items-center justify-center border cursor-pointer"
             style={{ borderColor: 'var(--border-subtle)', color: 'var(--accent)' }}
@@ -521,15 +510,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 title="Baixar PDF Interativo para Samsung Notes"
               >
                 <Download className="w-[17px] h-[17px]" />
-              </button>
-
-              <button
-                onClick={onOpenHandwriting}
-                className="w-9 h-9 rounded-full flex items-center justify-center transition cursor-pointer"
-                style={{ color: 'var(--rail-icon)' }}
-                title="Estúdio Minha Letra"
-              >
-                <Feather className="w-[17px] h-[17px]" />
               </button>
 
               <button
