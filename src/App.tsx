@@ -53,6 +53,17 @@ export default function App() {
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
+  const [splashFading, setSplashFading] = useState(false);
+
+  useEffect(() => {
+    const t1 = window.setTimeout(() => setSplashFading(true), 950);
+    const t2 = window.setTimeout(() => setShowSplash(false), 1400);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, []);
 
   // Google Calendar session token (in-memory)
   const [googleToken, setGoogleToken] = useState<string | null>(null);
@@ -686,6 +697,22 @@ export default function App() {
 
       <PdfDownloadModal open={pdfModalOpen} onClose={() => setPdfModalOpen(false)} />
       <AppUpdateChecker />
+
+      {/* Editorial Launch Splash Screen (Versão B — PLANner 2027) */}
+      {showSplash && (
+        <div
+          className={`fixed inset-0 z-[100] flex items-center justify-center transition-opacity duration-500 ${
+            splashFading ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          }`}
+          style={{ background: '#26050c' }}
+        >
+          <img
+            src="./splash.jpg"
+            alt="PLANner 2027"
+            className="w-[78vmin] max-w-[440px] h-auto object-contain select-none"
+          />
+        </div>
+      )}
     </div>
   );
 }
