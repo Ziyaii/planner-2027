@@ -234,22 +234,6 @@ export function createInitialData(): PlannerData {
     },
     schoolSubjects: [
       {
-        id: 'sub-1',
-        semester: 1,
-        name: 'Matemática',
-        gradingMode: 'ponderada',
-        passingGrade: 7,
-        maxGrade: 10,
-        assessments: [
-          { id: 'a1', name: 'Prova 1', weight: 3, score: '7.5' },
-          { id: 'a2', name: 'Trabalho', weight: 2, score: '8.5' },
-          { id: 'a3', name: 'Prova 2', weight: 5, score: '' },
-        ],
-        absences: 1,
-        maxAbsences: 10,
-        notes: 'Critério do professor: P1 (30%) + Trabalho (20%) + P2 (50%).',
-      },
-      {
         id: 'sub-2',
         semester: 1,
         name: 'Biologia',
@@ -264,6 +248,26 @@ export function createInitialData(): PlannerData {
         absences: 0,
         maxAbsences: 10,
         notes: 'Média aritmética das 3 notas.',
+        deadlines: [],
+        todos: [],
+      },
+      {
+        id: 'sub-1',
+        semester: 1,
+        name: 'Matemática',
+        gradingMode: 'ponderada',
+        passingGrade: 7,
+        maxGrade: 10,
+        assessments: [
+          { id: 'a1', name: 'Prova 1', weight: 3, score: '7.5' },
+          { id: 'a2', name: 'Trabalho', weight: 2, score: '8.5' },
+          { id: 'a3', name: 'Prova 2', weight: 5, score: '' },
+        ],
+        absences: 1,
+        maxAbsences: 10,
+        notes: 'Critério do professor: P1 (30%) + Trabalho (20%) + P2 (50%).',
+        deadlines: [],
+        todos: [],
       },
       {
         id: 'sub-3',
@@ -280,6 +284,8 @@ export function createInitialData(): PlannerData {
         absences: 2,
         maxAbsences: 8,
         notes: 'Soma direta dos pontos até 10.',
+        deadlines: [],
+        todos: [],
       },
     ],
   };

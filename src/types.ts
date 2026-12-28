@@ -200,6 +200,20 @@ export interface SchoolAssessment {
   score: string; // empty string = not graded yet
 }
 
+export interface SubjectDeadline {
+  id: string;
+  title: string;
+  date: string; // YYYY-MM-DD (optional)
+  type: 'prova' | 'trabalho';
+  done: boolean;
+}
+
+export interface SubjectTodo {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
 export interface SchoolSubject {
   id: string;
   semester: 1 | 2;
@@ -211,6 +225,8 @@ export interface SchoolSubject {
   absences: number;
   maxAbsences: number;
   notes: string;
+  deadlines?: SubjectDeadline[];
+  todos?: SubjectTodo[];
 }
 
 export interface PlannerData {
