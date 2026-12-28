@@ -50,32 +50,44 @@ jobs:
       - name: Build Signed Release Android APK
         working-directory: android
         env:
-          APP_VERSION_CODE: ${{ github.run_number }}
           APP_VERSION_NAME: 2027.1.${{ github.run_number }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
+          export APP_VERSION_CODE=$((100 + ${{ github.run_number }}))
           chmod +x gradlew
           ./gradlew assembleRelease
 
       - name: Prepare APK for Release
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk Planner_Digital_2027.apk
+          cp android/app/build/outputs/apk/release/app-release.apk "Planner_Digital_2027_v${{ github.run_number }}.apk"
           rm -f android/app/planner-release.p12
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Planner_Digital_2027_APK
-          path: Planner_Digital_2027.apk
+          path: Planner_Digital_2027_v${{ github.run_number }}.apk
+
+      - name: Clean old APK assets from latest-apk release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          OLD_ASSETS=$(gh release view latest-apk --json assets -q '.assets[].name' 2>/dev/null || true)
+          for asset in $OLD_ASSETS; do
+            gh release delete-asset latest-apk "$asset" -y || true
+          done
 
       - name: Publish APK in GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-apk
-          name: Planner Digital 2027 — Android APK (Versão #${{ github.run_number }})
+          name: "Planner Digital 2027 — Android APK (Versão #${{ github.run_number }})"
           body: |
-            Baixe o arquivo `Planner_Digital_2027.apk` abaixo para instalar ou atualizar o seu Planner no tablet/celular Samsung sem perder seus dados!
+            Baixe o arquivo `Planner_Digital_2027_v${{ github.run_number }}.apk` abaixo para instalar ou atualizar o seu Planner no tablet/celular Samsung!
+
+            - **Primeira vez instalando por aqui (saindo da v1.0.0 antiga)?** Primeiro sincronize na nuvem do Google Drive dentro do app antigo, desinstale a versão antiga uma única vez e instale este APK novo.
+            - **Já usa uma versão daqui (`latest-apk`)?** Basta tocar no arquivo e clicar em **Atualizar** — seus dados ficam preservados!
 
             [build:${{ github.run_number }}]
-          files: Planner_Digital_2027.apk
+          files: Planner_Digital_2027_v${{ github.run_number }}.apk
           overwrite_files: true

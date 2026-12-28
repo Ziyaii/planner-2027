@@ -69,10 +69,6 @@ export const AppUpdateChecker: React.FC = () => {
 
   if (!update || dismissed) return null;
 
-  const handleDownloadUpdate = () => {
-    window.open(update.downloadUrl, '_system');
-  };
-
   return (
     <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div
@@ -112,14 +108,16 @@ export const AppUpdateChecker: React.FC = () => {
           </p>
 
           <div className="flex items-center gap-2 pt-1">
-            <button
-              onClick={handleDownloadUpdate}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold cursor-pointer"
+            <a
+              href={update.downloadUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold cursor-pointer no-underline"
               style={{ background: 'var(--accent)', color: 'var(--accent-text)' }}
             >
               <Download className="w-4 h-4" />
               <span>Baixar e Atualizar agora</span>
-            </button>
+            </a>
             <button
               onClick={() => setDismissed(true)}
               className="px-3.5 py-2.5 rounded-xl text-xs font-medium cursor-pointer border"

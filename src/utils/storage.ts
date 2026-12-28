@@ -54,11 +54,11 @@ export function createInitialData(): PlannerData {
         focus: [
           'Definir intenções e metas de 2027',
           'Organizar rotina da primeira semana',
-          'Testar minha caneta e minha letra no planner',
+          'Testar a caneta S Pen nas anotações do planner',
         ],
         tasks: [
           { id: 't1', text: 'Conectar Google Agenda nas configurações', done: false, priority: true },
-          { id: 't2', text: 'Personalizar minha fonte no Estúdio Minha Letra', done: false },
+          { id: 't2', text: 'Organizar matérias e notas do IFSC na aba Colégio', done: false },
           { id: 't3', text: 'Importar o PDF interativo no Samsung Notes', done: false },
           { id: 't4', text: 'Escolher o primeiro livro de janeiro', done: true },
           { id: 't5', text: 'Montar rastreador de hábitos do mês', done: false },
@@ -305,6 +305,24 @@ export async function loadPlannerData(): Promise<PlannerData> {
       hw.enabledForCalendar = false;
       hw.enabledForTasks = false;
       localStorage.setItem('hw_normal_default_v5', '1');
+    }
+    // Clean up old untouched sample task mentioning the removed "Estúdio Minha Letra"
+    const jan1 = saved.daily?.['2027-01-01'];
+    if (jan1) {
+      if (Array.isArray(jan1.tasks)) {
+        jan1.tasks = jan1.tasks.map((t) =>
+          t.id === 't2' && t.text === 'Personalizar minha fonte no Estúdio Minha Letra'
+            ? { ...t, text: 'Organizar matérias e notas do IFSC na aba Colégio' }
+            : t
+        );
+      }
+      if (Array.isArray(jan1.focus)) {
+        jan1.focus = jan1.focus.map((f) =>
+          f === 'Testar minha caneta e minha letra no planner'
+            ? 'Testar a caneta S Pen nas anotações do planner'
+            : f
+        );
+      }
     }
     return {
       ...initial,
