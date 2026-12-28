@@ -18,7 +18,7 @@ declare global {
 
 const GIS_SCRIPT_URL = 'https://accounts.google.com/gsi/client';
 const CALENDAR_SCOPE =
-  'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/userinfo.email';
+  'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/userinfo.email';
 
 let gisLoaded = false;
 
@@ -234,6 +234,100 @@ export function buildGoogleCalendarQuickAddUrl(dateKey: string, title = ''): str
     dates: `${cleanDate}T090000/${cleanDate}T100000`,
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+// ===== GOOGLE DRIVE PRIVATE CLOUD SYNC (appDataFolder) =====
+const DRIVE_SYNC_FILENAME = 'planner_2027_cloud_sync.json';
+
+async function findDriveSyncFile(
+  accessToken: string
+): Promise<{ id: string; modifiedTime?: string } | null> {
+  const url = new URL('https://www.googleapis.com/drive/v3/files');
+  url.searchParams.set('spaces', 'appDataFolder');
+  url.searchParams.set('q', `name='${DRIVE_SYNC_FILENAME}' and trashed=false`);
+  url.searchParams.set('fields', 'files(id,modifiedTime)');
+  url.searchParams.set('pageSize', '1');
+
+  const res = await fetch(url.toString(), {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) {
+    if (res.status === 403) {
+      throw new Error(
+        'Ative a "Google Drive API" no seu projeto do Google Cloud para sincronizar entre celular e tablet.'
+      );
+    }
+    throw new Error(`Erro ao acessar Google Drive (${res.status}).`);
+  }
+  const data = (await res.json()) as { files?: { id: string; modifiedTime?: string }[] };
+  return data.files?.[0] || null;
+}
+
+export async function uploadPlannerToGoogleDrive(
+  accessToken: string,
+  jsonContent: string
+): Promise<{ updatedAt: string }> {
+  const existing = await findDriveSyncFile(accessToken);
+  if (existing) {
+    const res = await fetch(
+      `https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=media`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: jsonContent,
+      }
+    );
+    if (!res.ok) throw new Error(`Falha ao salvar no Google Drive (${res.status}).`);
+    return { updatedAt: new Date().toISOString() };
+  }
+
+  const boundary = 'planner2027syncboundary';
+  const metadata = JSON.stringify({
+    name: DRIVE_SYNC_FILENAME,
+    parents: ['appDataFolder'],
+    mimeType: 'application/json',
+  });
+  const multipartBody =
+    `--${boundary}\r\n` +
+    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+    `${metadata}\r\n` +
+    `--${boundary}\r\n` +
+    `Content-Type: application/json\r\n\r\n` +
+    `${jsonContent}\r\n` +
+    `--${boundary}--`;
+
+  const res = await fetch(
+    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': `multipart/related; boundary=${boundary}`,
+      },
+      body: multipartBody,
+    }
+  );
+  if (!res.ok) throw new Error(`Falha ao criar arquivo no Google Drive (${res.status}).`);
+  return { updatedAt: new Date().toISOString() };
+}
+
+export async function downloadPlannerFromGoogleDrive(
+  accessToken: string
+): Promise<{ json: string; modifiedTime?: string } | null> {
+  const existing = await findDriveSyncFile(accessToken);
+  if (!existing) return null;
+  const res = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${existing.id}?alt=media`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }
+  );
+  if (!res.ok) throw new Error(`Falha ao baixar dados do Google Drive (${res.status}).`);
+  const json = await res.text();
+  return { json, modifiedTime: existing.modifiedTime };
 }
 
 export function getDemoGoogleEvents(year: number): PlannerEvent[] {

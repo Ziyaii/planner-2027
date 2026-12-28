@@ -11,6 +11,8 @@ import type {
 } from './types';
 import {
   createInitialData,
+  exportAllBackup,
+  importAllBackup,
   loadCustomFontFile,
   loadPageInk,
   loadPlannerData,
@@ -20,9 +22,11 @@ import {
 } from './utils/storage';
 import {
   createGoogleCalendarEvent,
+  downloadPlannerFromGoogleDrive,
   fetchGoogleCalendarEvents,
   getDemoGoogleEvents,
   requestGoogleAccessToken,
+  uploadPlannerToGoogleDrive,
 } from './utils/googleCalendar';
 import { getWeekKey } from './utils/dates';
 import { Sidebar } from './components/Sidebar';
@@ -65,6 +69,8 @@ export default function App() {
   const [redoStack, setRedoStack] = useState<InkStroke[][]>([]);
 
   const saveTimerRef = useRef<number | null>(null);
+  const cloudTimerRef = useRef<number | null>(null);
+  const suppressCloudUploadRef = useRef(false);
 
   const pageKey = useMemo(() => {
     if (activeView === 'diario') return `daily-${selectedDate}`;
@@ -96,14 +102,27 @@ export default function App() {
     };
   }, []);
 
-  // Auto-save planner data with light debounce
+  // Auto-save planner data locally + debounced cloud backup to Google Drive when signed in
   useEffect(() => {
     if (!loaded) return;
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     saveTimerRef.current = window.setTimeout(() => {
       savePlannerData(data);
     }, 250);
-  }, [data, loaded]);
+
+    if (googleToken && !suppressCloudUploadRef.current) {
+      if (cloudTimerRef.current) window.clearTimeout(cloudTimerRef.current);
+      cloudTimerRef.current = window.setTimeout(async () => {
+        try {
+          const json = await exportAllBackup(data);
+          await uploadPlannerToGoogleDrive(googleToken, json);
+        } catch {
+          // silent background sync retry next edit
+        }
+      }, 2800);
+    }
+    suppressCloudUploadRef.current = false;
+  }, [data, loaded, googleToken]);
 
   // Apply theme to document root
   useEffect(() => {
@@ -178,27 +197,134 @@ export default function App() {
         data.settings.googleCalendar.clientId
       );
       setGoogleToken(accessToken);
+
       const fetched = await fetchGoogleCalendarEvents(
         accessToken,
         data.settings.year,
         data.settings.googleCalendar.calendarId || 'primary'
       );
       setGoogleEvents(fetched);
-      setData((prev) => ({
-        ...prev,
-        settings: {
-          ...prev.settings,
-          googleCalendar: {
-            ...prev.settings.googleCalendar,
-            connectedEmail: email || 'Conectado',
-            lastSyncedAt: new Date().toISOString(),
-            showDemoEvents: false,
+
+      let cloudNote = '';
+      try {
+        const remote = await downloadPlannerFromGoogleDrive(accessToken);
+        const localSyncMs = data.settings.googleCalendar.lastSyncedAt
+          ? Date.parse(data.settings.googleCalendar.lastSyncedAt)
+          : 0;
+        const remoteMs = remote?.modifiedTime ? Date.parse(remote.modifiedTime) : 0;
+
+        if (remote && remoteMs > localSyncMs + 3000) {
+          suppressCloudUploadRef.current = true;
+          const restored = await importAllBackup(remote.json);
+          restored.settings.googleCalendar.clientId = data.settings.googleCalendar.clientId;
+          restored.settings.googleCalendar.connectedEmail = email || 'Conectado';
+          restored.settings.googleCalendar.lastSyncedAt = new Date().toISOString();
+          restored.settings.googleCalendar.showDemoEvents = false;
+          setData(restored);
+          const freshInk = await loadPageInk(pageKey);
+          setPageStrokes(freshInk);
+          cloudNote = ' Dados mais recentes baixados do seu Google Drive!';
+        } else {
+          const nextData: PlannerData = {
+            ...data,
+            settings: {
+              ...data.settings,
+              googleCalendar: {
+                ...data.settings.googleCalendar,
+                connectedEmail: email || 'Conectado',
+                lastSyncedAt: new Date().toISOString(),
+                showDemoEvents: false,
+              },
+            },
+          };
+          suppressCloudUploadRef.current = true;
+          setData(nextData);
+          const json = await exportAllBackup(nextData);
+          await uploadPlannerToGoogleDrive(accessToken, json);
+          cloudNote = ' Progresso salvo na nuvem do seu Google Drive!';
+        }
+      } catch (driveErr) {
+        setData((prev) => ({
+          ...prev,
+          settings: {
+            ...prev.settings,
+            googleCalendar: {
+              ...prev.settings.googleCalendar,
+              connectedEmail: email || 'Conectado',
+              lastSyncedAt: new Date().toISOString(),
+              showDemoEvents: false,
+            },
           },
-        },
-      }));
-      setSyncMessage(`Sincronizado! ${fetched.length} eventos carregados na sua letra.`);
+        }));
+        cloudNote =
+          driveErr instanceof Error
+            ? ` (Nuvem Drive: ${driveErr.message})`
+            : '';
+      }
+
+      setSyncMessage(`Agenda sincronizada (${fetched.length} eventos)!${cloudNote}`);
     } catch (err) {
       setSyncMessage(err instanceof Error ? err.message : 'Erro ao conectar com o Google.');
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handlePushCloud = async () => {
+    setIsSyncing(true);
+    setSyncMessage(null);
+    try {
+      let token = googleToken;
+      if (!token) {
+        const res = await requestGoogleAccessToken(data.settings.googleCalendar.clientId);
+        token = res.accessToken;
+        setGoogleToken(token);
+      }
+      const nowIso = new Date().toISOString();
+      const nextData: PlannerData = {
+        ...data,
+        settings: {
+          ...data.settings,
+          googleCalendar: { ...data.settings.googleCalendar, lastSyncedAt: nowIso },
+        },
+      };
+      const json = await exportAllBackup(nextData);
+      await uploadPlannerToGoogleDrive(token, json);
+      suppressCloudUploadRef.current = true;
+      setData(nextData);
+      setSyncMessage('Progresso enviado para o seu Google Drive! Agora abra no outro aparelho e sincronize.');
+    } catch (err) {
+      setSyncMessage(err instanceof Error ? err.message : 'Erro ao enviar para a nuvem.');
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handlePullCloud = async () => {
+    setIsSyncing(true);
+    setSyncMessage(null);
+    try {
+      let token = googleToken;
+      if (!token) {
+        const res = await requestGoogleAccessToken(data.settings.googleCalendar.clientId);
+        token = res.accessToken;
+        setGoogleToken(token);
+      }
+      const remote = await downloadPlannerFromGoogleDrive(token);
+      if (!remote) {
+        setSyncMessage('Ainda não existe um backup salvo no seu Google Drive. Envie primeiro do outro aparelho!');
+      } else {
+        suppressCloudUploadRef.current = true;
+        const restored = await importAllBackup(remote.json);
+        restored.settings.googleCalendar.clientId = data.settings.googleCalendar.clientId;
+        restored.settings.googleCalendar.lastSyncedAt = new Date().toISOString();
+        setData(restored);
+        const freshInk = await loadPageInk(pageKey);
+        setPageStrokes(freshInk);
+        setSyncMessage('Tudo baixado da nuvem (tarefas, notas, IFSC e rabiscos atualizados)!');
+      }
+    } catch (err) {
+      setSyncMessage(err instanceof Error ? err.message : 'Erro ao baixar da nuvem.');
     } finally {
       setIsSyncing(false);
     }
@@ -591,6 +717,9 @@ export default function App() {
         }
         onConnectGoogle={handleConnectGoogle}
         onSyncNow={handleSyncNow}
+        onPushCloud={handlePushCloud}
+        onPullCloud={handlePullCloud}
+        isConnectedSession={!!googleToken}
         isSyncing={isSyncing}
         statusMessage={syncMessage}
         data={data}
