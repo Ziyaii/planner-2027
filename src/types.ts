@@ -187,6 +187,7 @@ export interface PlannerSettings {
   sidebarOpen: boolean;
   penOnlyMode: boolean;
   ownerName: string;
+  lastLocalModifiedAt?: string;
   handwriting: HandwritingConfig;
   googleCalendar: GoogleCalendarSettings;
 }

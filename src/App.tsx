@@ -82,6 +82,9 @@ export default function App() {
   const saveTimerRef = useRef<number | null>(null);
   const cloudTimerRef = useRef<number | null>(null);
   const suppressCloudUploadRef = useRef(false);
+  const skipFirstSaveRef = useRef(true);
+  const latestDataRef = useRef<PlannerData>(data);
+  const lastLocalModifiedMsRef = useRef<number>(0);
   const mainRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -113,6 +116,11 @@ export default function App() {
         if (window.innerWidth < 1024) {
           saved.settings.sidebarOpen = false;
         }
+        lastLocalModifiedMsRef.current = saved.settings.lastLocalModifiedAt
+          ? Date.parse(saved.settings.lastLocalModifiedAt) || 0
+          : 0;
+        latestDataRef.current = saved;
+        skipFirstSaveRef.current = true;
         setData(saved);
         setLoaded(true);
       }
@@ -125,16 +133,33 @@ export default function App() {
   // Auto-save planner data locally + debounced cloud backup to Google Drive when signed in
   useEffect(() => {
     if (!loaded) return;
+    if (skipFirstSaveRef.current) {
+      skipFirstSaveRef.current = false;
+      latestDataRef.current = data;
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    lastLocalModifiedMsRef.current = Date.now();
+    const stamped: PlannerData = {
+      ...data,
+      settings: {
+        ...data.settings,
+        lastLocalModifiedAt: nowIso,
+      },
+    };
+    latestDataRef.current = stamped;
+
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     saveTimerRef.current = window.setTimeout(() => {
-      savePlannerData(data);
-    }, 250);
+      savePlannerData(latestDataRef.current);
+    }, 150);
 
     if (googleToken && !suppressCloudUploadRef.current) {
       if (cloudTimerRef.current) window.clearTimeout(cloudTimerRef.current);
       cloudTimerRef.current = window.setTimeout(async () => {
         try {
-          const json = await exportAllBackup(data);
+          const json = await exportAllBackup(latestDataRef.current);
           await uploadPlannerToGoogleDrive(googleToken, json);
         } catch {
           // silent background sync retry next edit
@@ -143,6 +168,31 @@ export default function App() {
     }
     suppressCloudUploadRef.current = false;
   }, [data, loaded, googleToken]);
+
+  // Flush pending local save immediately whenever the user minimizes, switches tabs, or closes the app
+  useEffect(() => {
+    if (!loaded) return;
+    const flushNow = () => {
+      if (saveTimerRef.current) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      if (!skipFirstSaveRef.current) {
+        savePlannerData(latestDataRef.current);
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushNow();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flushNow);
+    window.addEventListener('beforeunload', flushNow);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flushNow);
+      window.removeEventListener('beforeunload', flushNow);
+    };
+  }, [loaded]);
 
   // Apply theme to document root
   useEffect(() => {
@@ -231,20 +281,27 @@ export default function App() {
         const localSyncMs = data.settings.googleCalendar.lastSyncedAt
           ? Date.parse(data.settings.googleCalendar.lastSyncedAt)
           : 0;
+        const localModMs = Math.max(
+          lastLocalModifiedMsRef.current,
+          data.settings.lastLocalModifiedAt ? Date.parse(data.settings.lastLocalModifiedAt) || 0 : 0
+        );
         const remoteMs = remote?.modifiedTime ? Date.parse(remote.modifiedTime) : 0;
+        const hasUnsyncedLocalEdits = localModMs > localSyncMs + 2000;
 
-        if (remote && remoteMs > localSyncMs + 3000) {
+        if (remote && remoteMs > Math.max(localSyncMs, localModMs) + 3000 && !hasUnsyncedLocalEdits) {
           suppressCloudUploadRef.current = true;
           const restored = await importAllBackup(remote.json);
           restored.settings.googleCalendar.clientId = data.settings.googleCalendar.clientId;
           restored.settings.googleCalendar.connectedEmail = email || 'Conectado';
           restored.settings.googleCalendar.lastSyncedAt = new Date().toISOString();
           restored.settings.googleCalendar.showDemoEvents = false;
+          restored.settings.lastLocalModifiedAt = restored.settings.googleCalendar.lastSyncedAt;
           setData(restored);
           const freshInk = await loadPageInk(pageKey);
           setPageStrokes(freshInk);
           cloudNote = ' Dados mais recentes baixados do seu Google Drive!';
-        } else {
+        } else if (remote && hasUnsyncedLocalEdits && remoteMs > localSyncMs + 3000) {
+          // Both this device and Google Drive have newer changes — NEVER silently overwrite local data!
           const nextData: PlannerData = {
             ...data,
             settings: {
@@ -252,13 +309,32 @@ export default function App() {
               googleCalendar: {
                 ...data.settings.googleCalendar,
                 connectedEmail: email || 'Conectado',
-                lastSyncedAt: new Date().toISOString(),
                 showDemoEvents: false,
               },
             },
           };
           suppressCloudUploadRef.current = true;
           setData(nextData);
+          cloudNote =
+            ' Conectado! Seus dados locais foram preservados — toque em "Enviar para a nuvem" para salvar este aparelho ou "Baixar da nuvem" para restaurar o Drive.';
+        } else {
+          const nowIso = new Date().toISOString();
+          const nextData: PlannerData = {
+            ...data,
+            settings: {
+              ...data.settings,
+              lastLocalModifiedAt: nowIso,
+              googleCalendar: {
+                ...data.settings.googleCalendar,
+                connectedEmail: email || 'Conectado',
+                lastSyncedAt: nowIso,
+                showDemoEvents: false,
+              },
+            },
+          };
+          suppressCloudUploadRef.current = true;
+          setData(nextData);
+          await savePlannerData(nextData);
           const json = await exportAllBackup(nextData);
           await uploadPlannerToGoogleDrive(accessToken, json);
           cloudNote = ' Progresso salvo na nuvem do seu Google Drive!';
@@ -305,9 +381,11 @@ export default function App() {
         ...data,
         settings: {
           ...data.settings,
+          lastLocalModifiedAt: nowIso,
           googleCalendar: { ...data.settings.googleCalendar, lastSyncedAt: nowIso },
         },
       };
+      await savePlannerData(nextData);
       const json = await exportAllBackup(nextData);
       await uploadPlannerToGoogleDrive(token, json);
       suppressCloudUploadRef.current = true;

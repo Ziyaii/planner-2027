@@ -291,91 +291,136 @@ export function createInitialData(): PlannerData {
   };
 }
 
+const LOCAL_MIRROR_KEY = 'planner_2027_data_mirror_v1';
+
+function readLocalMirror(): PlannerData | undefined {
+  try {
+    const raw =
+      localStorage.getItem(LOCAL_MIRROR_KEY) || localStorage.getItem(PLANNER_DATA_KEY);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as PlannerData;
+    return parsed && typeof parsed === 'object' ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function getModifiedMs(d?: PlannerData): number {
+  const ts = d?.settings?.lastLocalModifiedAt;
+  if (!ts) return 0;
+  const ms = Date.parse(ts);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+function normalizeLoadedData(saved: PlannerData, initial: PlannerData): PlannerData {
+  const hw = {
+    ...initial.settings.handwriting,
+    ...(saved.settings?.handwriting || {}),
+  };
+  if (!localStorage.getItem('hw_normal_default_v5')) {
+    hw.enabledForCalendar = false;
+    hw.enabledForTasks = false;
+    localStorage.setItem('hw_normal_default_v5', '1');
+  }
+  const jan1 = saved.daily?.['2027-01-01'];
+  if (jan1) {
+    if (Array.isArray(jan1.tasks)) {
+      jan1.tasks = jan1.tasks.map((t) =>
+        t.id === 't2' && t.text === 'Personalizar minha fonte no Estúdio Minha Letra'
+          ? { ...t, text: 'Organizar matérias e notas do IFSC na aba Colégio' }
+          : t
+      );
+    }
+    if (Array.isArray(jan1.focus)) {
+      jan1.focus = jan1.focus.map((f) =>
+        f === 'Testar minha caneta e minha letra no planner'
+          ? 'Testar a caneta S Pen nas anotações do planner'
+          : f
+      );
+    }
+  }
+  const subjects = Array.isArray(saved.schoolSubjects)
+    ? saved.schoolSubjects.map((s) => ({
+        ...s,
+        deadlines: Array.isArray(s.deadlines) ? s.deadlines : [],
+        todos: Array.isArray(s.todos) ? s.todos : [],
+      }))
+    : initial.schoolSubjects;
+
+  return {
+    ...initial,
+    ...saved,
+    schoolSubjects: subjects,
+    settings: {
+      ...initial.settings,
+      ...saved.settings,
+      handwriting: hw,
+      googleCalendar: {
+        ...initial.settings.googleCalendar,
+        ...(saved.settings?.googleCalendar || {}),
+        clientId:
+          saved.settings?.googleCalendar?.clientId?.trim() ||
+          initial.settings.googleCalendar.clientId,
+      },
+    },
+  };
+}
+
 export async function loadPlannerData(): Promise<PlannerData> {
   const initial = createInitialData();
+  let idbSaved: PlannerData | undefined;
   try {
     const db = await openDB();
-    const saved = await new Promise<PlannerData | undefined>((resolve, reject) => {
+    idbSaved = await new Promise<PlannerData | undefined>((resolve, reject) => {
       const tx = db.transaction(STORE_KV, 'readonly');
       const req = tx.objectStore(STORE_KV).get(PLANNER_DATA_KEY);
       req.onsuccess = () => resolve(req.result as PlannerData | undefined);
       req.onerror = () => reject(req.error);
     });
-    if (!saved) return initial;
-    const hw = {
-      ...initial.settings.handwriting,
-      ...(saved.settings?.handwriting || {}),
-    };
-    // If user hasn't customized their own drawn/uploaded font, default to crisp standard UI font
-    if (!localStorage.getItem('hw_normal_default_v5')) {
-      hw.enabledForCalendar = false;
-      hw.enabledForTasks = false;
-      localStorage.setItem('hw_normal_default_v5', '1');
-    }
-    // Clean up old untouched sample task mentioning the removed "Estúdio Minha Letra"
-    const jan1 = saved.daily?.['2027-01-01'];
-    if (jan1) {
-      if (Array.isArray(jan1.tasks)) {
-        jan1.tasks = jan1.tasks.map((t) =>
-          t.id === 't2' && t.text === 'Personalizar minha fonte no Estúdio Minha Letra'
-            ? { ...t, text: 'Organizar matérias e notas do IFSC na aba Colégio' }
-            : t
-        );
-      }
-      if (Array.isArray(jan1.focus)) {
-        jan1.focus = jan1.focus.map((f) =>
-          f === 'Testar minha caneta e minha letra no planner'
-            ? 'Testar a caneta S Pen nas anotações do planner'
-            : f
-        );
-      }
-    }
-    return {
-      ...initial,
-      ...saved,
-      schoolSubjects: saved.schoolSubjects || initial.schoolSubjects,
-      settings: {
-        ...initial.settings,
-        ...saved.settings,
-        handwriting: hw,
-        googleCalendar: {
-          ...initial.settings.googleCalendar,
-          ...(saved.settings?.googleCalendar || {}),
-          clientId:
-            saved.settings?.googleCalendar?.clientId?.trim() ||
-            initial.settings.googleCalendar.clientId,
-        },
-      },
-    };
   } catch {
-    try {
-      const raw = localStorage.getItem(PLANNER_DATA_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as PlannerData;
-        return { ...initial, ...parsed };
-      }
-    } catch {
-      // ignore
-    }
-    return initial;
+    idbSaved = undefined;
   }
+
+  const mirrorSaved = readLocalMirror();
+
+  let chosen: PlannerData | undefined;
+  if (idbSaved && mirrorSaved) {
+    // Pick whichever copy was saved more recently
+    chosen = getModifiedMs(mirrorSaved) > getModifiedMs(idbSaved) ? mirrorSaved : idbSaved;
+  } else {
+    chosen = idbSaved || mirrorSaved;
+  }
+
+  if (!chosen) return initial;
+  return normalizeLoadedData(chosen, initial);
 }
 
 export async function savePlannerData(data: PlannerData): Promise<void> {
+  const payload: PlannerData = {
+    ...data,
+    settings: {
+      ...data.settings,
+      lastLocalModifiedAt: data.settings.lastLocalModifiedAt || new Date().toISOString(),
+    },
+  };
+  // Always write synchronous localStorage mirror immediately so fast app closes/updates never lose data
+  try {
+    const serialized = JSON.stringify(payload);
+    localStorage.setItem(LOCAL_MIRROR_KEY, serialized);
+    localStorage.setItem(PLANNER_DATA_KEY, serialized);
+  } catch {
+    // ignore quota errors; IndexedDB below handles large payloads
+  }
   try {
     const db = await openDB();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_KV, 'readwrite');
-      tx.objectStore(STORE_KV).put(data, PLANNER_DATA_KEY);
+      tx.objectStore(STORE_KV).put(payload, PLANNER_DATA_KEY);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
   } catch {
-    try {
-      localStorage.setItem(PLANNER_DATA_KEY, JSON.stringify(data));
-    } catch {
-      // ignore
-    }
+    // localStorage mirror already saved above
   }
 }
 
@@ -468,11 +513,12 @@ export async function importAllBackup(jsonText: string): Promise<PlannerData> {
   if (!parsed?.data?.settings) {
     throw new Error('Arquivo de backup inválido.');
   }
-  await savePlannerData(parsed.data);
+  const normalized = normalizeLoadedData(parsed.data, createInitialData());
+  await savePlannerData(normalized);
   if (parsed.inkMap) {
     for (const [k, strokes] of Object.entries(parsed.inkMap)) {
       await savePageInk(k, strokes);
     }
   }
-  return parsed.data;
+  return normalized;
 }

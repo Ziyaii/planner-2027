@@ -45,18 +45,46 @@ export const ExtrasView: React.FC<ExtrasViewProps> = ({
   const [activeNoteId, setActiveNoteId] = useState(data.notebooks[0]?.id || 'nb1');
 
   if (activeView === 'financas') {
+    const parseCurrencyBR = (raw: string): number => {
+      const cleaned = raw.replace(/[R$\s]/g, '').trim();
+      if (!cleaned) return Number.NaN;
+      let normalized = cleaned;
+      if (cleaned.includes(',') && cleaned.includes('.')) {
+        // e.g. "1.250,81" -> "1250.81"
+        normalized = cleaned.replace(/\./g, '').replace(',', '.');
+      } else if (cleaned.includes(',')) {
+        // e.g. "6,81" -> "6.81"
+        normalized = cleaned.replace(',', '.');
+      }
+      const parsed = Number.parseFloat(normalized);
+      if (!Number.isFinite(parsed)) return Number.NaN;
+      return Math.round(Math.abs(parsed) * 100) / 100;
+    };
+
+    const formatCurrencyBR = (n: number): string =>
+      n.toLocaleString('pt-BR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+
     const monthFin = data.finances.filter((f) => f.monthKey === monthKey);
-    const totalReceita = monthFin
-      .filter((f) => f.type === 'receita')
-      .reduce((s, f) => s + f.amount, 0);
-    const totalDespesa = monthFin
-      .filter((f) => f.type === 'despesa')
-      .reduce((s, f) => s + f.amount, 0);
-    const saldo = totalReceita - totalDespesa;
+    const totalReceita =
+      Math.round(
+        monthFin
+          .filter((f) => f.type === 'receita')
+          .reduce((s, f) => s + f.amount, 0) * 100
+      ) / 100;
+    const totalDespesa =
+      Math.round(
+        monthFin
+          .filter((f) => f.type === 'despesa')
+          .reduce((s, f) => s + f.amount, 0) * 100
+      ) / 100;
+    const saldo = Math.round((totalReceita - totalDespesa) * 100) / 100;
 
     const addFinance = (e: React.FormEvent) => {
       e.preventDefault();
-      const val = parseFloat(finAmount.replace(',', '.'));
+      const val = parseCurrencyBR(finAmount);
       if (!finTitle.trim() || Number.isNaN(val)) return;
       const entry: FinanceEntry = {
         id: `fin-${Date.now()}`,
@@ -64,7 +92,7 @@ export const ExtrasView: React.FC<ExtrasViewProps> = ({
         monthKey,
         title: finTitle.trim(),
         category: finCat.trim() || 'Geral',
-        amount: Math.abs(val),
+        amount: val,
         type: finType,
         paid: false,
       };
@@ -87,15 +115,15 @@ export const ExtrasView: React.FC<ExtrasViewProps> = ({
           <div className="w-full sm:w-auto grid grid-cols-3 gap-2 sm:gap-3 text-right">
             <div className="px-2.5 sm:px-4 py-2 rounded-2xl border" style={{ background: 'var(--bg-card-soft)', borderColor: 'var(--border-subtle)' }}>
               <div className="text-[9px] sm:text-[10px] uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Entradas</div>
-              <div className="text-xs sm:text-sm font-bold truncate" style={{ color: 'var(--accent)' }}>R$ {totalReceita.toFixed(0)}</div>
+              <div className="text-xs sm:text-sm font-bold truncate" style={{ color: 'var(--accent)' }}>R$ {formatCurrencyBR(totalReceita)}</div>
             </div>
             <div className="px-2.5 sm:px-4 py-2 rounded-2xl border" style={{ background: 'var(--bg-card-soft)', borderColor: 'var(--border-subtle)' }}>
               <div className="text-[9px] sm:text-[10px] uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Saídas</div>
-              <div className="text-xs sm:text-sm font-bold truncate" style={{ color: 'var(--accent)' }}>R$ {totalDespesa.toFixed(0)}</div>
+              <div className="text-xs sm:text-sm font-bold truncate" style={{ color: 'var(--accent)' }}>R$ {formatCurrencyBR(totalDespesa)}</div>
             </div>
             <div className="px-2.5 sm:px-4 py-2 rounded-2xl" style={{ background: 'var(--accent)', color: 'var(--accent-text)' }}>
               <div className="text-[9px] sm:text-[10px] uppercase tracking-wider opacity-75">Saldo</div>
-              <div className="text-xs sm:text-sm font-bold truncate">R$ {saldo.toFixed(0)}</div>
+              <div className="text-xs sm:text-sm font-bold truncate">R$ {formatCurrencyBR(saldo)}</div>
             </div>
           </div>
         </div>
@@ -128,9 +156,10 @@ export const ExtrasView: React.FC<ExtrasViewProps> = ({
           />
           <input
             type="text"
+            inputMode="decimal"
             value={finAmount}
             onChange={(e) => setFinAmount(e.target.value)}
-            placeholder="Valor (R$)"
+            placeholder="Ex: 6,81"
             className="w-28 px-3 py-2 rounded-xl text-sm focus:outline-none"
             style={{ background: 'var(--bg-card-soft)', color: 'var(--text-primary)' }}
           />
@@ -186,7 +215,7 @@ export const ExtrasView: React.FC<ExtrasViewProps> = ({
                     className="text-sm font-semibold"
                     style={{ color: item.type === 'receita' ? 'var(--blue-accent)' : 'var(--accent)' }}
                   >
-                    {item.type === 'receita' ? '+' : '−'} R$ {item.amount.toFixed(2)}
+                    {item.type === 'receita' ? '+' : '−'} R$ {formatCurrencyBR(item.amount)}
                   </span>
                   <button
                     onClick={() =>
