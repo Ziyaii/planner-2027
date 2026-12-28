@@ -117,6 +117,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const handleSelectView = (v: ViewId) => {
     onSelectView(v);
     onCloseMobileDrawer();
+    if (window.innerWidth >= 768 && window.innerWidth < 1024 && sidebarOpen) {
+      onToggleSidebar();
+    }
   };
 
   const handleMonthClick = (monthIdx: number) => {
@@ -176,7 +179,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
             {isMobile && (
               <button
-                onClick={onCloseMobileDrawer}
+                onClick={() => {
+                  onCloseMobileDrawer();
+                  if (window.innerWidth >= 768 && window.innerWidth < 1024 && sidebarOpen) {
+                    onToggleSidebar();
+                  }
+                }}
                 className="p-1.5 rounded-full ml-1 cursor-pointer"
                 style={{ color: 'var(--accent)' }}
                 title="Fechar menu"
@@ -462,6 +470,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
         })}
       </nav>
 
+      {/* ===== TABLET PORTRAIT OVERLAY DRAWER (768px - 1023px) ===== */}
+      {sidebarOpen && (
+        <div className="hidden md:flex lg:hidden fixed inset-0 z-50">
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            onClick={onToggleSidebar}
+          />
+          <div className="relative z-10 h-full ml-16 shadow-2xl">
+            {renderPanelContent(true)}
+          </div>
+        </div>
+      )}
+
       {/* ===== TABLET & DESKTOP DUAL SIDEBAR (>= 768px) ===== */}
       <aside className="hidden md:flex shrink-0 h-full select-none z-30">
         <div className="flex flex-col items-center py-3 pl-2.5 pr-1.5 h-full">
@@ -469,7 +490,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className="flex flex-col items-center justify-between w-12 h-full rounded-[26px] py-3.5 border"
             style={{ background: 'var(--bg-rail)', borderColor: 'var(--border-subtle)' }}
           >
-            <div className="flex flex-col items-center gap-1.5">
+            <div className="flex flex-col items-center gap-2">
               <button
                 onClick={onToggleSidebar}
                 className="w-9 h-9 rounded-full flex items-center justify-center transition cursor-pointer mb-1"
@@ -502,7 +523,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               })}
             </div>
 
-            <div className="flex flex-col items-center gap-1.5">
+            <div className="flex flex-col items-center gap-2">
               <button
                 onClick={onOpenPdfExport}
                 className="w-9 h-9 rounded-full flex items-center justify-center transition cursor-pointer"
@@ -527,7 +548,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
 
-        {sidebarOpen && renderPanelContent(false)}
+        {/* Persistent side panel on Landscape Tablet / Desktop (>= 1024px) */}
+        <div className="hidden lg:flex h-full">
+          {sidebarOpen && renderPanelContent(false)}
+        </div>
       </aside>
     </>
   );

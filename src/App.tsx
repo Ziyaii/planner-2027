@@ -97,6 +97,10 @@ export default function App() {
         }
       }
       if (mounted) {
+        // On portrait tablets (< 1024px), default the expanded drawer to closed so the planner gets full width
+        if (window.innerWidth < 1024) {
+          saved.settings.sidebarOpen = false;
+        }
         setData(saved);
         setLoaded(true);
       }
