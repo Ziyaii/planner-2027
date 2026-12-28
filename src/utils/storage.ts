@@ -44,7 +44,7 @@ export function createInitialData(): PlannerData {
         drawnGlyphs: {},
       },
       googleCalendar: {
-        clientId: '',
+        clientId: '842772022191-p6gqruthe9vdmafugt1k3er3t1hgcs3f.apps.googleusercontent.com',
         calendarId: 'primary',
         showDemoEvents: true,
       },
@@ -317,6 +317,9 @@ export async function loadPlannerData(): Promise<PlannerData> {
         googleCalendar: {
           ...initial.settings.googleCalendar,
           ...(saved.settings?.googleCalendar || {}),
+          clientId:
+            saved.settings?.googleCalendar?.clientId?.trim() ||
+            initial.settings.googleCalendar.clientId,
         },
       },
     };
