@@ -84,18 +84,18 @@ export const ExtrasView: React.FC<ExtrasViewProps> = ({
               {MONTHS_PT[monthIndex]} {year}
             </h1>
           </div>
-          <div className="grid grid-cols-3 gap-3 text-right">
-            <div className="px-4 py-2 rounded-2xl border" style={{ background: 'var(--bg-card-soft)', borderColor: 'var(--border-subtle)' }}>
-              <div className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Entradas</div>
-              <div className="text-sm font-bold" style={{ color: 'var(--accent)' }}>R$ {totalReceita.toFixed(2)}</div>
+          <div className="w-full sm:w-auto grid grid-cols-3 gap-2 sm:gap-3 text-right">
+            <div className="px-2.5 sm:px-4 py-2 rounded-2xl border" style={{ background: 'var(--bg-card-soft)', borderColor: 'var(--border-subtle)' }}>
+              <div className="text-[9px] sm:text-[10px] uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Entradas</div>
+              <div className="text-xs sm:text-sm font-bold truncate" style={{ color: 'var(--accent)' }}>R$ {totalReceita.toFixed(0)}</div>
             </div>
-            <div className="px-4 py-2 rounded-2xl border" style={{ background: 'var(--bg-card-soft)', borderColor: 'var(--border-subtle)' }}>
-              <div className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Saídas</div>
-              <div className="text-sm font-bold" style={{ color: 'var(--accent)' }}>R$ {totalDespesa.toFixed(2)}</div>
+            <div className="px-2.5 sm:px-4 py-2 rounded-2xl border" style={{ background: 'var(--bg-card-soft)', borderColor: 'var(--border-subtle)' }}>
+              <div className="text-[9px] sm:text-[10px] uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Saídas</div>
+              <div className="text-xs sm:text-sm font-bold truncate" style={{ color: 'var(--accent)' }}>R$ {totalDespesa.toFixed(0)}</div>
             </div>
-            <div className="px-4 py-2 rounded-2xl" style={{ background: 'var(--accent)', color: 'var(--accent-text)' }}>
-              <div className="text-[10px] uppercase tracking-wider opacity-75">Saldo</div>
-              <div className="text-sm font-bold">R$ {saldo.toFixed(2)}</div>
+            <div className="px-2.5 sm:px-4 py-2 rounded-2xl" style={{ background: 'var(--accent)', color: 'var(--accent-text)' }}>
+              <div className="text-[9px] sm:text-[10px] uppercase tracking-wider opacity-75">Saldo</div>
+              <div className="text-xs sm:text-sm font-bold truncate">R$ {saldo.toFixed(0)}</div>
             </div>
           </div>
         </div>

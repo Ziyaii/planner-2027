@@ -49,10 +49,11 @@ export default function App() {
   const [activeView, setActiveView] = useState<ViewId>('diario');
   const [selectedDate, setSelectedDate] = useState('2027-01-01');
 
-  // Modals
+  // Modals & Mobile Drawer
   const [handwritingOpen, setHandwritingOpen] = useState(false);
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   // Google Calendar session token (in-memory)
   const [googleToken, setGoogleToken] = useState<string | null>(null);
@@ -422,12 +423,12 @@ export default function App() {
 
   return (
     <div
-      className="h-screen w-screen overflow-hidden flex p-0 sm:p-2.5"
+      className="h-screen w-screen overflow-hidden flex p-0 md:p-2.5"
       style={{ background: 'var(--bg-app)' }}
     >
-      {/* Tablet Shell Frame */}
+      {/* Tablet / Mobile Shell Frame */}
       <div
-        className="flex-1 flex h-full w-full overflow-hidden sm:rounded-[28px] shadow-xl border"
+        className="flex-1 flex h-full w-full overflow-hidden md:rounded-[28px] md:shadow-xl md:border"
         style={{
           background: 'var(--bg-shell)',
           borderColor: 'var(--border-subtle)',
@@ -451,6 +452,9 @@ export default function App() {
               settings: { ...prev.settings, sidebarOpen: !prev.settings.sidebarOpen },
             }))
           }
+          mobileDrawerOpen={mobileDrawerOpen}
+          onToggleMobileDrawer={() => setMobileDrawerOpen((v) => !v)}
+          onCloseMobileDrawer={() => setMobileDrawerOpen(false)}
           onOpenHandwriting={() => setHandwritingOpen(true)}
           onOpenCalendarSettings={() => setCalendarModalOpen(true)}
           onOpenPdfExport={() => setPdfModalOpen(true)}
@@ -459,8 +463,8 @@ export default function App() {
         />
 
         {/* Scrollable Main Planner Sheet + Transparent Vector Ink Overlay */}
-        <main className="flex-1 min-w-0 h-full overflow-y-auto overflow-x-hidden relative">
-          <div className="relative min-h-full max-w-6xl mx-auto px-4 sm:px-7 py-5">
+        <main className="flex-1 min-w-0 h-full overflow-y-auto overflow-x-hidden relative pt-14 pb-20 md:pt-0 md:pb-0">
+          <div className="relative min-h-full max-w-6xl mx-auto px-3 sm:px-6 md:px-7 py-4 md:py-5">
             {activeView === 'inicio' && (
               <DashboardView
                 data={data}

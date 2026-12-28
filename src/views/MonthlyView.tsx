@@ -111,7 +111,7 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({
               <button
                 key={cell.dateKey}
                 onClick={() => onSelectDate(cell.dateKey, true)}
-                className="min-h-[86px] p-2 rounded-2xl text-left flex flex-col justify-between transition cursor-pointer border"
+                className="min-h-[54px] sm:min-h-[86px] p-1.5 sm:p-2 rounded-xl sm:rounded-2xl text-left flex flex-col justify-between transition cursor-pointer border"
                 style={{
                   background: isSelected
                     ? 'var(--blue-surface)'
@@ -124,14 +124,14 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({
               >
                 <div className="flex items-center justify-between w-full">
                   <span
-                    className="text-xs font-semibold"
+                    className="text-[11px] sm:text-xs font-semibold"
                     style={{ color: isSelected ? 'var(--blue-surface-text)' : 'var(--text-primary)' }}
                   >
                     {cell.day}
                   </span>
                   {taskCount > 0 && (
                     <span
-                      className="text-[9px] px-1.5 py-0.5 rounded-full font-semibold"
+                      className="hidden sm:inline-block text-[9px] px-1.5 py-0.5 rounded-full font-semibold"
                       style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
                     >
                       {taskCount}
@@ -139,7 +139,17 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({
                   )}
                 </div>
 
-                <div className="space-y-0.5 mt-1 w-full overflow-hidden">
+                {/* Compact dots on phone; event titles on tablet/desktop */}
+                <div className="flex sm:hidden items-center gap-1 mt-1">
+                  {evs.length > 0 && (
+                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--accent)' }} />
+                  )}
+                  {taskCount > 0 && (
+                    <span className="w-1.5 h-1.5 rounded-full opacity-55" style={{ background: 'var(--accent)' }} />
+                  )}
+                </div>
+
+                <div className="hidden sm:block space-y-0.5 mt-1 w-full overflow-hidden">
                   {evs.slice(0, 2).map((ev) => (
                     <div
                       key={ev.id}

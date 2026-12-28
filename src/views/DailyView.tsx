@@ -436,33 +436,33 @@ export const DailyView: React.FC<DailyViewProps> = ({
               </div>
             </div>
 
-            {/* Quick Add Event (saves locally + pushes to Google Calendar if connected!) */}
-            <form onSubmit={handleCreateEvent} className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-              <input
-                type="text"
-                value={newEventTitle}
-                onChange={(e) => setNewEventTitle(e.target.value)}
-                placeholder="Novo compromisso..."
-                className="flex-1 min-w-[160px] px-3.5 py-2 rounded-xl text-sm focus:outline-none"
-                style={{ background: 'var(--bg-card-soft)', color: 'var(--text-primary)' }}
-              />
-              <input
-                type="time"
-                value={newEventTime}
-                onChange={(e) => setNewEventTime(e.target.value)}
-                className="w-28 px-2.5 py-2 rounded-xl text-xs focus:outline-none"
-                style={{ background: 'var(--bg-card-soft)', color: 'var(--text-primary)' }}
-                title="Horário (opcional)"
-              />
-              <button
-                type="submit"
-                disabled={addingEvent}
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer shrink-0"
-                style={{ background: 'var(--accent)', color: 'var(--accent-text)' }}
-              >
-                + Adicionar
-              </button>
-            </form>
+        {/* Quick Add Event */}
+        <form onSubmit={handleCreateEvent} className="grid grid-cols-12 gap-2 items-center">
+          <input
+            type="text"
+            value={newEventTitle}
+            onChange={(e) => setNewEventTitle(e.target.value)}
+            placeholder="Novo compromisso..."
+            className="col-span-12 sm:col-span-6 px-3.5 py-2.5 rounded-xl text-sm focus:outline-none"
+            style={{ background: 'var(--bg-card-soft)', color: 'var(--text-primary)' }}
+          />
+          <input
+            type="time"
+            value={newEventTime}
+            onChange={(e) => setNewEventTime(e.target.value)}
+            className="col-span-6 sm:col-span-3 px-2.5 py-2.5 rounded-xl text-xs focus:outline-none"
+            style={{ background: 'var(--bg-card-soft)', color: 'var(--text-primary)' }}
+            title="Horário (opcional)"
+          />
+          <button
+            type="submit"
+            disabled={addingEvent}
+            className="col-span-6 sm:col-span-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold cursor-pointer text-center"
+            style={{ background: 'var(--accent)', color: 'var(--accent-text)' }}
+          >
+            + Adicionar
+          </button>
+        </form>
 
             {!data.settings.showHourlySchedule ? (
               /* FREE / UNTIMED DAILY VIEW (Default per user preference!) */

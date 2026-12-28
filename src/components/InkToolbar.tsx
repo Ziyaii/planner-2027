@@ -64,10 +64,10 @@ export const InkToolbar: React.FC<InkToolbarProps> = ({
 }) => {
   if (!active) {
     return (
-      <div className="fixed bottom-5 right-5 z-40 flex items-center gap-2">
+      <div className="fixed bottom-20 right-4 md:bottom-5 md:right-5 z-40 flex items-center gap-2">
         <button
           onClick={onToggleActive}
-          className="flex items-center gap-2.5 px-4 py-3 rounded-full shadow-lg transition-transform active:scale-95 cursor-pointer"
+          className="flex items-center gap-2 px-3.5 py-2.5 md:px-4 md:py-3 rounded-full shadow-lg transition-transform active:scale-95 cursor-pointer"
           style={{
             background: 'var(--accent)',
             color: 'var(--accent-text)',
@@ -75,7 +75,7 @@ export const InkToolbar: React.FC<InkToolbarProps> = ({
           title="Ativar escrita à mão com a caneta do tablet"
         >
           <PenTool className="w-4 h-4" />
-          <span className="text-sm font-medium">Escrever à mão</span>
+          <span className="text-xs md:text-sm font-semibold">Escrever à mão</span>
           {strokeCount > 0 && (
             <span
               className="text-[11px] px-1.5 py-0.5 rounded-full font-semibold"
@@ -91,7 +91,7 @@ export const InkToolbar: React.FC<InkToolbarProps> = ({
 
   return (
     <div
-      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex flex-wrap items-center justify-center gap-1.5 px-3 py-2 rounded-2xl shadow-xl max-w-[94vw]"
+      className="fixed bottom-20 md:bottom-4 left-1/2 -translate-x-1/2 z-40 flex flex-wrap items-center justify-center gap-1.5 px-3 py-2 rounded-2xl shadow-xl max-w-[94vw]"
       style={{
         background: 'var(--bg-card)',
         border: '1px solid var(--border-strong)',

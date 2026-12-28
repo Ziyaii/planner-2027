@@ -306,8 +306,8 @@ export const SchoolView: React.FC<SchoolViewProps> = ({ data, onUpdateSubjects }
       </div>
 
       {/* Add New Subject Form */}
-      <form onSubmit={handleAddSubject} className="planner-card p-4 flex flex-wrap items-end gap-3">
-        <div className="flex-1 min-w-[180px] space-y-1">
+      <form onSubmit={handleAddSubject} className="planner-card p-4 grid grid-cols-2 sm:flex sm:flex-wrap items-end gap-2.5 sm:gap-3">
+        <div className="col-span-2 sm:flex-1 sm:min-w-[180px] space-y-1">
           <label className="text-[11px] font-medium block" style={{ color: 'var(--text-muted)' }}>
             Nova matéria ({semester}º Semestre)
           </label>
@@ -321,7 +321,7 @@ export const SchoolView: React.FC<SchoolViewProps> = ({ data, onUpdateSubjects }
           />
         </div>
 
-        <div className="w-44 space-y-1">
+        <div className="col-span-2 sm:w-44 space-y-1">
           <label className="text-[11px] font-medium block" style={{ color: 'var(--text-muted)' }}>
             Critério do professor
           </label>
@@ -337,7 +337,7 @@ export const SchoolView: React.FC<SchoolViewProps> = ({ data, onUpdateSubjects }
           </select>
         </div>
 
-        <div className="w-24 space-y-1">
+        <div className="col-span-1 sm:w-24 space-y-1">
           <label className="text-[11px] font-medium block" style={{ color: 'var(--text-muted)' }}>
             Média mín.
           </label>
@@ -350,7 +350,7 @@ export const SchoolView: React.FC<SchoolViewProps> = ({ data, onUpdateSubjects }
           />
         </div>
 
-        <div className="w-24 space-y-1">
+        <div className="col-span-1 sm:w-24 space-y-1">
           <label className="text-[11px] font-medium block" style={{ color: 'var(--text-muted)' }}>
             Máx. faltas
           </label>
@@ -366,7 +366,7 @@ export const SchoolView: React.FC<SchoolViewProps> = ({ data, onUpdateSubjects }
 
         <button
           type="submit"
-          className="px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer h-[36px]"
+          className="col-span-2 sm:col-span-1 px-4 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer h-[38px]"
           style={{ background: 'var(--accent)', color: 'var(--accent-text)' }}
         >
           <Plus className="w-3.5 h-3.5" />
@@ -584,7 +584,7 @@ export const SchoolView: React.FC<SchoolViewProps> = ({ data, onUpdateSubjects }
                         {sub.assessments.map((a) => (
                           <div
                             key={a.id}
-                            className="grid grid-cols-12 gap-2 items-center p-2 rounded-xl"
+                            className="grid grid-cols-12 gap-2 items-center p-2.5 rounded-xl"
                             style={{ background: 'var(--bg-card-soft)' }}
                           >
                             <input
@@ -598,12 +598,27 @@ export const SchoolView: React.FC<SchoolViewProps> = ({ data, onUpdateSubjects }
                                   ),
                                 }))
                               }
-                              className="col-span-5 px-2.5 py-1.5 rounded-lg text-xs bg-transparent focus:outline-none font-medium"
+                              className="col-span-10 sm:col-span-5 px-2.5 py-1.5 rounded-lg text-xs bg-transparent focus:outline-none font-medium"
                               placeholder="Nome da prova/trabalho"
                             />
 
+                            <div className="col-span-2 sm:hidden flex justify-end">
+                              <button
+                                onClick={() =>
+                                  updateOne(sub.id, (s) => ({
+                                    ...s,
+                                    assessments: s.assessments.filter((item) => item.id !== a.id),
+                                  }))
+                                }
+                                className="p-1 opacity-55 hover:opacity-100 cursor-pointer"
+                                title="Remover avaliação"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+
                             {sub.gradingMode !== 'simples' ? (
-                              <div className="col-span-3 flex items-center gap-1">
+                              <div className="col-span-6 sm:col-span-3 flex items-center gap-1.5">
                                 <span className="text-[10px] shrink-0" style={{ color: 'var(--text-muted)' }}>
                                   {sub.gradingMode === 'soma' ? 'Vale:' : 'Peso:'}
                                 </span>
@@ -622,17 +637,17 @@ export const SchoolView: React.FC<SchoolViewProps> = ({ data, onUpdateSubjects }
                                       ),
                                     }))
                                   }
-                                  className="w-full px-2 py-1 rounded-lg text-xs focus:outline-none"
+                                  className="w-full px-2 py-1.5 rounded-lg text-xs focus:outline-none"
                                   style={{ background: 'var(--bg-card)', color: 'var(--text-primary)' }}
                                 />
                               </div>
                             ) : (
-                              <div className="col-span-3 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                              <div className="col-span-6 sm:col-span-3 text-[11px]" style={{ color: 'var(--text-muted)' }}>
                                 Peso igual
                               </div>
                             )}
 
-                            <div className="col-span-3 flex items-center gap-1">
+                            <div className="col-span-6 sm:col-span-3 flex items-center gap-1.5">
                               <span className="text-[10px] shrink-0" style={{ color: 'var(--text-muted)' }}>
                                 Nota:
                               </span>
@@ -648,12 +663,12 @@ export const SchoolView: React.FC<SchoolViewProps> = ({ data, onUpdateSubjects }
                                   }))
                                 }
                                 placeholder="—"
-                                className="w-full px-2 py-1 rounded-lg text-xs font-semibold text-center focus:outline-none"
+                                className="w-full px-2 py-1.5 rounded-lg text-xs font-semibold text-center focus:outline-none"
                                 style={{ background: 'var(--bg-card)', color: 'var(--accent)' }}
                               />
                             </div>
 
-                            <div className="col-span-1 flex justify-end">
+                            <div className="hidden sm:flex sm:col-span-1 justify-end">
                               <button
                                 onClick={() =>
                                   updateOne(sub.id, (s) => ({
