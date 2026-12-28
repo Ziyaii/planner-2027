@@ -41,6 +41,7 @@ import { SchoolView } from './views/SchoolView';
 import { ExtrasView } from './views/ExtrasView';
 import { GoogleCalendarModal } from './components/GoogleCalendarModal';
 import { PdfDownloadModal } from './components/PdfDownloadModal';
+import { AppUpdateChecker } from './components/AppUpdateChecker';
 
 export default function App() {
   const [data, setData] = useState<PlannerData>(createInitialData);
@@ -684,6 +685,7 @@ export default function App() {
       />
 
       <PdfDownloadModal open={pdfModalOpen} onClose={() => setPdfModalOpen(false)} />
+      <AppUpdateChecker />
     </div>
   );
 }
