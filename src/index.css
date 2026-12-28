@@ -1,0 +1,184 @@
+@import "tailwindcss";
+
+:root {
+  --font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-editorial: 'Cormorant Garamond', Georgia, serif;
+}
+
+/* ===== ESTÉTICA 100% MONOCROMÁTICA: APENAS 1 BORDÔ (#3E0C15) + 1 AZUL (#B9CAD8) ===== */
+
+[data-theme='bordo-noite'] {
+  --bg-app: #27070d;
+  --bg-shell: #27070d;
+  --bg-sidebar: #27070d;
+  --bg-rail: #27070d;
+  --bg-rail-pill: #b9cad8;
+  --rail-icon: rgba(185, 202, 216, 0.72);
+  --rail-icon-active: #27070d;
+
+  --bg-card: #27070d;
+  --bg-card-soft: rgba(185, 202, 216, 0.07);
+  --bg-card-hover: rgba(185, 202, 216, 0.13);
+  --border-subtle: rgba(185, 202, 216, 0.28);
+  --border-strong: rgba(185, 202, 216, 0.54);
+
+  --accent: #b9cad8;
+  --accent-hover: #b9cad8;
+  --accent-soft: rgba(185, 202, 216, 0.15);
+  --accent-text: #27070d;
+
+  --highlight-bg: #27070d;
+  --highlight-text: #b9cad8;
+  --highlight-border: rgba(185, 202, 216, 0.32);
+
+  --blue-surface: rgba(185, 202, 216, 0.11);
+  --blue-surface-text: #b9cad8;
+  --blue-accent: #b9cad8;
+
+  --annual-bg: #27070d;
+  --annual-text: #b9cad8;
+
+  --text-primary: #b9cad8;
+  --text-secondary: rgba(185, 202, 216, 0.82);
+  --text-muted: rgba(185, 202, 216, 0.62);
+  --paper-line: rgba(185, 202, 216, 0.2);
+  --shadow-card: none;
+}
+
+[data-theme='bordo-claro'] {
+  --bg-app: #f7f5f0;
+  --bg-shell: #f7f5f0;
+  --bg-sidebar: #f7f5f0;
+  --bg-rail: #3e0c15;
+  --bg-rail-pill: #b9cad8;
+  --rail-icon: rgba(185, 202, 216, 0.72);
+  --rail-icon-active: #3e0c15;
+
+  --bg-card: #f7f5f0;
+  --bg-card-soft: rgba(62, 12, 21, 0.05);
+  --bg-card-hover: rgba(62, 12, 21, 0.09);
+  --border-subtle: rgba(62, 12, 21, 0.24);
+  --border-strong: rgba(62, 12, 21, 0.45);
+
+  --accent: #3e0c15;
+  --accent-hover: #3e0c15;
+  --accent-soft: rgba(62, 12, 21, 0.1);
+  --accent-text: #b9cad8;
+
+  --highlight-bg: #f7f5f0;
+  --highlight-text: #3e0c15;
+  --highlight-border: rgba(62, 12, 21, 0.25);
+
+  --blue-surface: rgba(185, 202, 216, 0.35);
+  --blue-surface-text: #3e0c15;
+  --blue-accent: #3e0c15;
+
+  --annual-bg: #b9cad8;
+  --annual-text: #3e0c15;
+
+  --text-primary: #3e0c15;
+  --text-secondary: rgba(62, 12, 21, 0.78);
+  --text-muted: rgba(62, 12, 21, 0.56);
+  --paper-line: rgba(62, 12, 21, 0.14);
+  --shadow-card: none;
+}
+
+[data-theme='azul-editorial'] {
+  --bg-app: #b9cad8;
+  --bg-shell: #b9cad8;
+  --bg-sidebar: #b9cad8;
+  --bg-rail: #3e0c15;
+  --bg-rail-pill: #b9cad8;
+  --rail-icon: rgba(185, 202, 216, 0.72);
+  --rail-icon-active: #3e0c15;
+
+  --bg-card: #b9cad8;
+  --bg-card-soft: rgba(62, 12, 21, 0.07);
+  --bg-card-hover: rgba(62, 12, 21, 0.12);
+  --border-subtle: rgba(62, 12, 21, 0.28);
+  --border-strong: rgba(62, 12, 21, 0.52);
+
+  --accent: #3e0c15;
+  --accent-hover: #3e0c15;
+  --accent-soft: rgba(62, 12, 21, 0.12);
+  --accent-text: #b9cad8;
+
+  --highlight-bg: #b9cad8;
+  --highlight-text: #3e0c15;
+  --highlight-border: rgba(62, 12, 21, 0.28);
+
+  --blue-surface: rgba(62, 12, 21, 0.08);
+  --blue-surface-text: #3e0c15;
+  --blue-accent: #3e0c15;
+
+  --annual-bg: #b9cad8;
+  --annual-text: #3e0c15;
+
+  --text-primary: #3e0c15;
+  --text-secondary: rgba(62, 12, 21, 0.8);
+  --text-muted: rgba(62, 12, 21, 0.6);
+  --paper-line: rgba(62, 12, 21, 0.18);
+  --shadow-card: none;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-ui);
+  background: var(--bg-app);
+  color: var(--text-primary);
+  overscroll-behavior: none;
+}
+
+.font-editorial {
+  font-family: var(--font-editorial);
+}
+
+.planner-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  box-shadow: var(--shadow-card);
+}
+
+.planner-card-soft {
+  background: var(--bg-card-soft);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+}
+
+.paper-lined {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent,
+    transparent 31px,
+    var(--paper-line) 31px,
+    var(--paper-line) 32px
+  );
+  line-height: 32px;
+}
+
+.paper-dotted {
+  background-image: radial-gradient(var(--border-strong) 1.2px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}

@@ -1,0 +1,6 @@
+node_modules
+dist
+.DS_Store
+*.log
+# Avoid duplicating root PDFs in git (they live in public/ and get published automatically)
+/Planner_2027_SamsungNotes_*.pdf

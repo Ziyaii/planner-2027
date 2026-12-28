@@ -1,0 +1,18 @@
+{
+  "name": "Planner Digital 2027",
+  "short_name": "Planner '27",
+  "description": "Planner digital Bordô & Azul para tablet e Samsung Notes com escrita à mão e Google Agenda",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#b8c8d6",
+  "theme_color": "#47111a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

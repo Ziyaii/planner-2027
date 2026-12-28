@@ -1,0 +1,603 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type {
+  DailyEntry,
+  InkStroke,
+  MonthlyEntry,
+  PlannerData,
+  PlannerEvent,
+  ThemeId,
+  ViewId,
+  WeeklyEntry,
+} from './types';
+import {
+  createInitialData,
+  loadCustomFontFile,
+  loadPageInk,
+  loadPlannerData,
+  registerUploadedFont,
+  savePageInk,
+  savePlannerData,
+} from './utils/storage';
+import {
+  createGoogleCalendarEvent,
+  fetchGoogleCalendarEvents,
+  getDemoGoogleEvents,
+  requestGoogleAccessToken,
+} from './utils/googleCalendar';
+import { getWeekKey } from './utils/dates';
+import { Sidebar } from './components/Sidebar';
+import { InkCanvas, type InkToolType } from './components/InkCanvas';
+import { InkToolbar } from './components/InkToolbar';
+import { DashboardView } from './views/DashboardView';
+import { DailyView } from './views/DailyView';
+import { WeeklyView } from './views/WeeklyView';
+import { MonthlyView } from './views/MonthlyView';
+import { AnnualView } from './views/AnnualView';
+import { SchoolView } from './views/SchoolView';
+import { ExtrasView } from './views/ExtrasView';
+import { HandwritingModal } from './components/HandwritingModal';
+import { GoogleCalendarModal } from './components/GoogleCalendarModal';
+import { PdfDownloadModal } from './components/PdfDownloadModal';
+
+export default function App() {
+  const [data, setData] = useState<PlannerData>(createInitialData);
+  const [loaded, setLoaded] = useState(false);
+  const [activeView, setActiveView] = useState<ViewId>('diario');
+  const [selectedDate, setSelectedDate] = useState('2027-01-01');
+
+  // Modals
+  const [handwritingOpen, setHandwritingOpen] = useState(false);
+  const [calendarModalOpen, setCalendarModalOpen] = useState(false);
+  const [pdfModalOpen, setPdfModalOpen] = useState(false);
+
+  // Google Calendar session token (in-memory)
+  const [googleToken, setGoogleToken] = useState<string | null>(null);
+  const [googleEvents, setGoogleEvents] = useState<PlannerEvent[]>([]);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
+
+  // Ink / Stylus state per current page
+  const [inkActive, setInkActive] = useState(false);
+  const [inkTool, setInkTool] = useState<InkToolType>('pen');
+  const [inkColor, setInkColor] = useState('#d3e2ee');
+  const [inkSize, setInkSize] = useState(4.5);
+  const [pageStrokes, setPageStrokes] = useState<InkStroke[]>([]);
+  const [redoStack, setRedoStack] = useState<InkStroke[][]>([]);
+
+  const saveTimerRef = useRef<number | null>(null);
+
+  const pageKey = useMemo(() => {
+    if (activeView === 'diario') return `daily-${selectedDate}`;
+    if (activeView === 'semanal') return `weekly-${getWeekKey(selectedDate, data.settings.weekStart)}`;
+    if (activeView === 'mensal') return `monthly-${selectedDate.slice(0, 7)}`;
+    return `view-${activeView}-${data.settings.year}`;
+  }, [activeView, selectedDate, data.settings.weekStart, data.settings.year]);
+
+  // Initial load from IndexedDB + uploaded custom font
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      const saved = await loadPlannerData();
+      const customFont = await loadCustomFontFile();
+      if (customFont) {
+        try {
+          await registerUploadedFont(customFont.buffer);
+        } catch {
+          // ignore
+        }
+      }
+      if (mounted) {
+        setData(saved);
+        setLoaded(true);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Auto-save planner data with light debounce
+  useEffect(() => {
+    if (!loaded) return;
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(() => {
+      savePlannerData(data);
+    }, 250);
+  }, [data, loaded]);
+
+  // Apply theme to document root
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', data.settings.theme);
+  }, [data.settings.theme]);
+
+  // Load page ink strokes whenever page changes
+  useEffect(() => {
+    let active = true;
+    setRedoStack([]);
+    loadPageInk(pageKey).then((strokes) => {
+      if (active) setPageStrokes(strokes);
+    });
+    return () => {
+      active = false;
+    };
+  }, [pageKey]);
+
+  const handleChangeStrokes = useCallback(
+    (next: InkStroke[]) => {
+      setPageStrokes(next);
+      setRedoStack([]);
+      savePageInk(pageKey, next);
+    },
+    [pageKey]
+  );
+
+  const handleUndo = () => {
+    if (!pageStrokes.length) return;
+    const next = pageStrokes.slice(0, -1);
+    setRedoStack((r) => [pageStrokes, ...r]);
+    setPageStrokes(next);
+    savePageInk(pageKey, next);
+  };
+
+  const handleRedo = () => {
+    if (!redoStack.length) return;
+    const [restored, ...rest] = redoStack;
+    setRedoStack(rest);
+    setPageStrokes(restored);
+    savePageInk(pageKey, restored);
+  };
+
+  const handleClearInk = () => {
+    if (!pageStrokes.length) return;
+    setRedoStack((r) => [pageStrokes, ...r]);
+    setPageStrokes([]);
+    savePageInk(pageKey, []);
+  };
+
+  // Combine local + Google + optional demo events
+  const allEvents = useMemo(() => {
+    const demo = data.settings.googleCalendar.showDemoEvents
+      ? getDemoGoogleEvents(data.settings.year)
+      : [];
+    return [...googleEvents, ...data.events, ...demo];
+  }, [googleEvents, data.events, data.settings.googleCalendar.showDemoEvents, data.settings.year]);
+
+  const dayEvents = useMemo(
+    () =>
+      allEvents
+        .filter((e) => e.date === selectedDate)
+        .sort((a, b) => (a.startTime || '99:99').localeCompare(b.startTime || '99:99')),
+    [allEvents, selectedDate]
+  );
+
+  const handleConnectGoogle = async () => {
+    setIsSyncing(true);
+    setSyncMessage(null);
+    try {
+      const { accessToken, email } = await requestGoogleAccessToken(
+        data.settings.googleCalendar.clientId
+      );
+      setGoogleToken(accessToken);
+      const fetched = await fetchGoogleCalendarEvents(
+        accessToken,
+        data.settings.year,
+        data.settings.googleCalendar.calendarId || 'primary'
+      );
+      setGoogleEvents(fetched);
+      setData((prev) => ({
+        ...prev,
+        settings: {
+          ...prev.settings,
+          googleCalendar: {
+            ...prev.settings.googleCalendar,
+            connectedEmail: email || 'Conectado',
+            lastSyncedAt: new Date().toISOString(),
+            showDemoEvents: false,
+          },
+        },
+      }));
+      setSyncMessage(`Sincronizado! ${fetched.length} eventos carregados na sua letra.`);
+    } catch (err) {
+      setSyncMessage(err instanceof Error ? err.message : 'Erro ao conectar com o Google.');
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handleSyncNow = async () => {
+    if (!googleToken) {
+      if (data.settings.googleCalendar.clientId.trim()) {
+        await handleConnectGoogle();
+      } else {
+        setCalendarModalOpen(true);
+      }
+      return;
+    }
+    setIsSyncing(true);
+    try {
+      const fetched = await fetchGoogleCalendarEvents(
+        googleToken,
+        data.settings.year,
+        data.settings.googleCalendar.calendarId || 'primary'
+      );
+      setGoogleEvents(fetched);
+      setSyncMessage(`Atualizado! ${fetched.length} eventos sincronizados.`);
+    } catch (err) {
+      setSyncMessage(err instanceof Error ? err.message : 'Erro ao sincronizar.');
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handleAddEvent = async (ev: Omit<PlannerEvent, 'id' | 'source'>) => {
+    if (googleToken) {
+      try {
+        const created = await createGoogleCalendarEvent(
+          googleToken,
+          ev,
+          data.settings.googleCalendar.calendarId || 'primary'
+        );
+        setGoogleEvents((prev) => [...prev, created]);
+        return;
+      } catch {
+        // Fallback to local save if token expired
+      }
+    }
+    const localEv: PlannerEvent = {
+      ...ev,
+      id: `loc-${Date.now()}`,
+      source: 'local',
+    };
+    setData((prev) => ({ ...prev, events: [...prev.events, localEv] }));
+  };
+
+  const handleSelectDate = (dateKey: string, jumpToDaily = false) => {
+    setSelectedDate(dateKey);
+    if (jumpToDaily) setActiveView('diario');
+  };
+
+  const updateDaily = (dateKey: string, updater: (cur: DailyEntry) => DailyEntry) => {
+    setData((prev) => {
+      const cur = prev.daily[dateKey] || {
+        focus: ['', '', ''],
+        tasks: [],
+        mood: 0,
+        rating: 0,
+        water: 0,
+        gratitude: '',
+        notes: '',
+      };
+      return {
+        ...prev,
+        daily: { ...prev.daily, [dateKey]: updater(cur) },
+      };
+    });
+  };
+
+  const updateMonthly = (monthKey: string, updater: (cur: MonthlyEntry) => MonthlyEntry) => {
+    setData((prev) => {
+      const cur = prev.monthly[monthKey] || { intention: '', goals: [], notes: '' };
+      return {
+        ...prev,
+        monthly: { ...prev.monthly, [monthKey]: updater(cur) },
+      };
+    });
+  };
+
+  const updateWeekly = (weekKey: string, updater: (cur: WeeklyEntry) => WeeklyEntry) => {
+    setData((prev) => {
+      const cur = prev.weekly[weekKey] || { focus: '', notes: '', chores: [] };
+      return {
+        ...prev,
+        weekly: { ...prev.weekly, [weekKey]: updater(cur) },
+      };
+    });
+  };
+
+  return (
+    <div
+      className="h-screen w-screen overflow-hidden flex p-0 sm:p-2.5"
+      style={{ background: 'var(--bg-app)' }}
+    >
+      {/* Tablet Shell Frame */}
+      <div
+        className="flex-1 flex h-full w-full overflow-hidden sm:rounded-[28px] shadow-xl border"
+        style={{
+          background: 'var(--bg-shell)',
+          borderColor: 'var(--border-subtle)',
+        }}
+      >
+        <Sidebar
+          activeView={activeView}
+          onSelectView={setActiveView}
+          selectedDate={selectedDate}
+          onSelectDate={handleSelectDate}
+          theme={data.settings.theme}
+          onSelectTheme={(theme: ThemeId) =>
+            setData((prev) => ({ ...prev, settings: { ...prev.settings, theme } }))
+          }
+          weekStart={data.settings.weekStart}
+          year={data.settings.year}
+          sidebarOpen={data.settings.sidebarOpen}
+          onToggleSidebar={() =>
+            setData((prev) => ({
+              ...prev,
+              settings: { ...prev.settings, sidebarOpen: !prev.settings.sidebarOpen },
+            }))
+          }
+          onOpenHandwriting={() => setHandwritingOpen(true)}
+          onOpenCalendarSettings={() => setCalendarModalOpen(true)}
+          onOpenPdfExport={() => setPdfModalOpen(true)}
+          googleConnected={!!googleToken || !!data.settings.googleCalendar.connectedEmail}
+          events={allEvents}
+        />
+
+        {/* Scrollable Main Planner Sheet + Transparent Vector Ink Overlay */}
+        <main className="flex-1 min-w-0 h-full overflow-y-auto overflow-x-hidden relative">
+          <div className="relative min-h-full max-w-6xl mx-auto px-4 sm:px-7 py-5">
+            {activeView === 'inicio' && (
+              <DashboardView
+                data={data}
+                selectedDate={selectedDate}
+                allEvents={allEvents}
+                onSelectView={setActiveView}
+                onSelectDate={handleSelectDate}
+                onOpenHandwriting={() => setHandwritingOpen(true)}
+                onOpenCalendarSettings={() => setCalendarModalOpen(true)}
+                onOpenPdfExport={() => setPdfModalOpen(true)}
+              />
+            )}
+
+            {activeView === 'diario' && (
+              <DailyView
+                data={data}
+                selectedDate={selectedDate}
+                onSelectDate={(dk) => setSelectedDate(dk)}
+                dayEvents={dayEvents}
+                onUpdateDaily={updateDaily}
+                onAddEvent={handleAddEvent}
+                onDeleteEvent={(id) =>
+                  setData((prev) => ({
+                    ...prev,
+                    events: prev.events.filter((e) => e.id !== id),
+                  }))
+                }
+                onToggleHourly={() =>
+                  setData((prev) => ({
+                    ...prev,
+                    settings: {
+                      ...prev.settings,
+                      showHourlySchedule: !prev.settings.showHourlySchedule,
+                    },
+                  }))
+                }
+                onToggleTaskFont={() => {
+                  const hw = data.settings.handwriting;
+                  const hasCustom =
+                    hw.source === 'drawn' ||
+                    hw.source === 'uploaded' ||
+                    Boolean(hw.presetEnabled);
+                  if (!hw.enabledForTasks && !hasCustom) {
+                    setHandwritingOpen(true);
+                    return;
+                  }
+                  setData((prev) => ({
+                    ...prev,
+                    settings: {
+                      ...prev.settings,
+                      handwriting: {
+                        ...prev.settings.handwriting,
+                        enabledForTasks: !prev.settings.handwriting.enabledForTasks,
+                      },
+                    },
+                  }));
+                }}
+                onToggleCalendarFont={() => {
+                  const hw = data.settings.handwriting;
+                  const hasCustom =
+                    hw.source === 'drawn' ||
+                    hw.source === 'uploaded' ||
+                    Boolean(hw.presetEnabled);
+                  if (!hw.enabledForCalendar && !hasCustom) {
+                    setHandwritingOpen(true);
+                    return;
+                  }
+                  setData((prev) => ({
+                    ...prev,
+                    settings: {
+                      ...prev.settings,
+                      handwriting: {
+                        ...prev.settings.handwriting,
+                        enabledForCalendar: !prev.settings.handwriting.enabledForCalendar,
+                      },
+                    },
+                  }));
+                }}
+                onSyncGoogle={handleSyncNow}
+                isSyncing={isSyncing}
+              />
+            )}
+
+            {activeView === 'semanal' && (
+              <WeeklyView
+                data={data}
+                selectedDate={selectedDate}
+                onSelectDate={handleSelectDate}
+                allEvents={allEvents}
+                onToggleWeekStart={() =>
+                  setData((prev) => ({
+                    ...prev,
+                    settings: {
+                      ...prev.settings,
+                      weekStart: prev.settings.weekStart === 0 ? 1 : 0,
+                    },
+                  }))
+                }
+                onUpdateWeekly={updateWeekly}
+              />
+            )}
+
+            {activeView === 'mensal' && (
+              <MonthlyView
+                data={data}
+                selectedDate={selectedDate}
+                onSelectDate={handleSelectDate}
+                allEvents={allEvents}
+                onUpdateMonthly={updateMonthly}
+                onToggleHabitDay={(habitId, dk) =>
+                  setData((prev) => ({
+                    ...prev,
+                    habits: prev.habits.map((h) =>
+                      h.id === habitId
+                        ? {
+                            ...h,
+                            completedDates: {
+                              ...h.completedDates,
+                              [dk]: !h.completedDates[dk],
+                            },
+                          }
+                        : h
+                    ),
+                  }))
+                }
+              />
+            )}
+
+            {activeView === 'anual' && (
+              <AnnualView
+                data={data}
+                onSelectDate={handleSelectDate}
+                onToggleAnnualGoal={(id) =>
+                  setData((prev) => ({
+                    ...prev,
+                    annualGoals: prev.annualGoals.map((g) =>
+                      g.id === id ? { ...g, done: !g.done } : g
+                    ),
+                  }))
+                }
+                onAddAnnualGoal={(text, quarter) =>
+                  setData((prev) => ({
+                    ...prev,
+                    annualGoals: [
+                      ...prev.annualGoals,
+                      { id: `ag-${Date.now()}`, text, done: false, quarter },
+                    ],
+                  }))
+                }
+                onAddImportantDate={(item) =>
+                  setData((prev) => ({
+                    ...prev,
+                    importantDates: [
+                      ...prev.importantDates,
+                      { ...item, id: `id-${Date.now()}` },
+                    ],
+                  }))
+                }
+                onDeleteImportantDate={(id) =>
+                  setData((prev) => ({
+                    ...prev,
+                    importantDates: prev.importantDates.filter((d) => d.id !== id),
+                  }))
+                }
+              />
+            )}
+
+            {activeView === 'colegio' && (
+              <SchoolView
+                data={data}
+                onUpdateSubjects={(updater) =>
+                  setData((prev) => ({
+                    ...prev,
+                    schoolSubjects: updater(prev.schoolSubjects || []),
+                  }))
+                }
+              />
+            )}
+
+            {(activeView === 'financas' ||
+              activeView === 'habitos' ||
+              activeView === 'leituras' ||
+              activeView === 'caderno') && (
+              <ExtrasView
+                activeView={activeView}
+                data={data}
+                selectedDate={selectedDate}
+                onUpdateData={setData}
+              />
+            )}
+
+            {/* Vector Stylus Overlay covering the entire scrollable sheet */}
+            <InkCanvas
+              strokes={pageStrokes}
+              onChangeStrokes={handleChangeStrokes}
+              active={inkActive}
+              tool={inkTool}
+              color={inkColor}
+              size={inkSize}
+              penOnlyMode={data.settings.penOnlyMode}
+            />
+          </div>
+        </main>
+      </div>
+
+      {/* Floating S Pen / Stylus Toolbar */}
+      <InkToolbar
+        active={inkActive}
+        onToggleActive={() => setInkActive((v) => !v)}
+        tool={inkTool}
+        onSelectTool={setInkTool}
+        color={inkColor}
+        onSelectColor={setInkColor}
+        size={inkSize}
+        onSelectSize={setInkSize}
+        penOnlyMode={data.settings.penOnlyMode}
+        onTogglePenOnly={() =>
+          setData((prev) => ({
+            ...prev,
+            settings: { ...prev.settings, penOnlyMode: !prev.settings.penOnlyMode },
+          }))
+        }
+        canUndo={pageStrokes.length > 0}
+        canRedo={redoStack.length > 0}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onClear={handleClearInk}
+        strokeCount={pageStrokes.length}
+      />
+
+      {/* Modals */}
+      <HandwritingModal
+        open={handwritingOpen}
+        onClose={() => setHandwritingOpen(false)}
+        config={data.settings.handwriting}
+        theme={data.settings.theme}
+        onChange={(hw) =>
+          setData((prev) => ({
+            ...prev,
+            settings: { ...prev.settings, handwriting: hw },
+          }))
+        }
+      />
+
+      <GoogleCalendarModal
+        open={calendarModalOpen}
+        onClose={() => setCalendarModalOpen(false)}
+        settings={data.settings.googleCalendar}
+        onUpdateSettings={(gc) =>
+          setData((prev) => ({
+            ...prev,
+            settings: { ...prev.settings, googleCalendar: gc },
+          }))
+        }
+        onConnectGoogle={handleConnectGoogle}
+        onSyncNow={handleSyncNow}
+        isSyncing={isSyncing}
+        statusMessage={syncMessage}
+        data={data}
+        onRestoreBackup={(restored) => setData(restored)}
+      />
+
+      <PdfDownloadModal open={pdfModalOpen} onClose={() => setPdfModalOpen(false)} />
+    </div>
+  );
+}

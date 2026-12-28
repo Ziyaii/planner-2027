@@ -1,0 +1,315 @@
+import type { PlannerEvent } from '../types';
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        oauth2: {
+          initTokenClient: (config: {
+            client_id: string;
+            scope: string;
+            callback: (resp: { access_token?: string; error?: string; expires_in?: number }) => void;
+          }) => { requestAccessToken: (opts?: { prompt?: string }) => void };
+        };
+      };
+    };
+  }
+}
+
+const GIS_SCRIPT_URL = 'https://accounts.google.com/gsi/client';
+const CALENDAR_SCOPE =
+  'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/userinfo.email';
+
+let gisLoaded = false;
+
+export function loadGoogleIdentityScript(): Promise<void> {
+  if (gisLoaded && window.google?.accounts?.oauth2) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${GIS_SCRIPT_URL}"]`);
+    if (existing) {
+      if (window.google?.accounts?.oauth2) {
+        gisLoaded = true;
+        resolve();
+        return;
+      }
+      existing.addEventListener('load', () => {
+        gisLoaded = true;
+        resolve();
+      });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = GIS_SCRIPT_URL;
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      gisLoaded = true;
+      resolve();
+    };
+    script.onerror = () => reject(new Error('Não foi possível carregar o login do Google.'));
+    document.head.appendChild(script);
+  });
+}
+
+export async function requestGoogleAccessToken(
+  clientId: string
+): Promise<{ accessToken: string; email?: string }> {
+  if (!clientId.trim()) {
+    throw new Error('Informe o Client ID do Google nas configurações.');
+  }
+  await loadGoogleIdentityScript();
+  if (!window.google?.accounts?.oauth2) {
+    throw new Error('Serviço Google Identity indisponível no momento.');
+  }
+
+  const accessToken = await new Promise<string>((resolve, reject) => {
+    const tokenClient = window.google!.accounts.oauth2.initTokenClient({
+      client_id: clientId.trim(),
+      scope: CALENDAR_SCOPE,
+      callback: (resp) => {
+        if (resp.error || !resp.access_token) {
+          reject(new Error(resp.error || 'Autorização cancelada.'));
+        } else {
+          resolve(resp.access_token);
+        }
+      },
+    });
+    tokenClient.requestAccessToken({ prompt: 'consent' });
+  });
+
+  let email: string | undefined;
+  try {
+    const userRes = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (userRes.ok) {
+      const u = (await userRes.json()) as { email?: string };
+      email = u.email;
+    }
+  } catch {
+    // optional
+  }
+
+  return { accessToken, email };
+}
+
+interface GoogleEventRaw {
+  id: string;
+  summary?: string;
+  description?: string;
+  location?: string;
+  htmlLink?: string;
+  start?: { dateTime?: string; date?: string };
+  end?: { dateTime?: string; date?: string };
+}
+
+export async function fetchGoogleCalendarEvents(
+  accessToken: string,
+  year: number,
+  calendarId = 'primary'
+): Promise<PlannerEvent[]> {
+  const timeMin = new Date(year, 0, 1, 0, 0, 0).toISOString();
+  const timeMax = new Date(year, 11, 31, 23, 59, 59).toISOString();
+  const url = new URL(
+    `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`
+  );
+  url.searchParams.set('timeMin', timeMin);
+  url.searchParams.set('timeMax', timeMax);
+  url.searchParams.set('singleEvents', 'true');
+  url.searchParams.set('orderBy', 'startTime');
+  url.searchParams.set('maxResults', '2500');
+
+  const res = await fetch(url.toString(), {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Erro ao buscar agenda (${res.status}). Tente reconectar.`);
+  }
+  const json = (await res.json()) as { items?: GoogleEventRaw[] };
+  return (json.items || []).map((item): PlannerEvent => {
+    const startDt = item.start?.dateTime;
+    const endDt = item.end?.dateTime;
+    if (startDt) {
+      const s = new Date(startDt);
+      const e = endDt ? new Date(endDt) : null;
+      const date = `${s.getFullYear()}-${String(s.getMonth() + 1).padStart(2, '0')}-${String(
+        s.getDate()
+      ).padStart(2, '0')}`;
+      const startTime = `${String(s.getHours()).padStart(2, '0')}:${String(
+        s.getMinutes()
+      ).padStart(2, '0')}`;
+      const endTime = e
+        ? `${String(e.getHours()).padStart(2, '0')}:${String(e.getMinutes()).padStart(2, '0')}`
+        : undefined;
+      return {
+        id: `gcal-${item.id}`,
+        googleId: item.id,
+        title: item.summary || '(Sem título)',
+        date,
+        startTime,
+        endTime,
+        allDay: false,
+        location: item.location,
+        description: item.description,
+        htmlLink: item.htmlLink,
+        source: 'google',
+      };
+    }
+    return {
+      id: `gcal-${item.id}`,
+      googleId: item.id,
+      title: item.summary || '(Sem título)',
+      date: item.start?.date || `${year}-01-01`,
+      allDay: true,
+      location: item.location,
+      description: item.description,
+      htmlLink: item.htmlLink,
+      source: 'google',
+    };
+  });
+}
+
+export async function createGoogleCalendarEvent(
+  accessToken: string,
+  event: Omit<PlannerEvent, 'id' | 'source'>,
+  calendarId = 'primary'
+): Promise<PlannerEvent> {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo';
+  const body = event.allDay || !event.startTime
+    ? {
+        summary: event.title,
+        description: event.description,
+        location: event.location,
+        start: { date: event.date },
+        end: { date: event.date },
+      }
+    : {
+        summary: event.title,
+        description: event.description,
+        location: event.location,
+        start: { dateTime: `${event.date}T${event.startTime}:00`, timeZone: tz },
+        end: {
+          dateTime: `${event.date}T${event.endTime || incrementHour(event.startTime)}:00`,
+          timeZone: tz,
+        },
+      };
+
+  const res = await fetch(
+    `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    }
+  );
+
+  if (!res.ok) {
+    throw new Error(`Não foi possível criar o evento no Google Agenda (${res.status}).`);
+  }
+
+  const created = (await res.json()) as GoogleEventRaw;
+  return {
+    ...event,
+    id: `gcal-${created.id}`,
+    googleId: created.id,
+    htmlLink: created.htmlLink,
+    source: 'google',
+  };
+}
+
+function incrementHour(hhmm: string): string {
+  const [h, m] = hhmm.split(':').map(Number);
+  const nextH = Math.min(23, (h || 9) + 1);
+  return `${String(nextH).padStart(2, '0')}:${String(m || 0).padStart(2, '0')}`;
+}
+
+export function buildGoogleCalendarQuickAddUrl(dateKey: string, title = ''): string {
+  const cleanDate = dateKey.replace(/-/g, '');
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: title || 'Novo compromisso',
+    dates: `${cleanDate}T090000/${cleanDate}T100000`,
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+export function getDemoGoogleEvents(year: number): PlannerEvent[] {
+  return [
+    {
+      id: 'demo-1',
+      title: 'Café da manhã & planejamento 2027',
+      date: `${year}-01-01`,
+      startTime: '09:00',
+      endTime: '10:00',
+      source: 'demo',
+      location: 'Casa',
+    },
+    {
+      id: 'demo-2',
+      title: 'Almoço em família',
+      date: `${year}-01-01`,
+      startTime: '13:00',
+      endTime: '15:00',
+      source: 'demo',
+    },
+    {
+      id: 'demo-3',
+      title: 'Caminhada no parque',
+      date: `${year}-01-01`,
+      startTime: '17:00',
+      endTime: '18:00',
+      source: 'demo',
+    },
+    {
+      id: 'demo-4',
+      title: 'Pilates / Treino funcional',
+      date: `${year}-01-02`,
+      startTime: '08:00',
+      endTime: '09:00',
+      source: 'demo',
+    },
+    {
+      id: 'demo-5',
+      title: 'Café com amigas',
+      date: `${year}-01-02`,
+      startTime: '16:00',
+      endTime: '17:30',
+      source: 'demo',
+    },
+    {
+      id: 'demo-6',
+      title: 'Organizar semana no planner',
+      date: `${year}-01-03`,
+      startTime: '19:00',
+      endTime: '20:00',
+      source: 'demo',
+    },
+    {
+      id: 'demo-7',
+      title: 'Reunião de alinhamento',
+      date: `${year}-01-04`,
+      startTime: '10:00',
+      endTime: '11:00',
+      source: 'demo',
+    },
+    {
+      id: 'demo-8',
+      title: 'Consulta dentista',
+      date: `${year}-01-05`,
+      startTime: '14:00',
+      endTime: '15:00',
+      source: 'demo',
+    },
+    {
+      id: 'demo-9',
+      title: 'Clube do livro online',
+      date: `${year}-01-07`,
+      startTime: '20:00',
+      endTime: '21:00',
+      source: 'demo',
+    },
+  ];
+}
