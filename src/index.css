@@ -3,6 +3,10 @@
 :root {
   --font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-editorial: 'Cormorant Garamond', Georgia, serif;
+  --safe-top: max(var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
+  --safe-bottom: max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
+  --safe-left: max(var(--safe-area-inset-left, 0px), env(safe-area-inset-left, 0px));
+  --safe-right: max(var(--safe-area-inset-right, 0px), env(safe-area-inset-right, 0px));
 }
 
 /* ===== ESTÉTICA 100% MONOCROMÁTICA: APENAS 1 BORDÔ (#3E0C15) + 1 AZUL (#B9CAD8) ===== */
@@ -140,6 +144,36 @@ body,
 
 .font-editorial {
   font-family: var(--font-editorial);
+}
+
+.planner-root {
+  height: 100vh;
+  height: 100dvh;
+  width: 100vw;
+  overflow: hidden;
+  display: flex;
+  padding: 0;
+}
+
+@media (min-width: 768px) {
+  .planner-root {
+    padding-top: calc(var(--safe-top) + 10px);
+    padding-bottom: calc(var(--safe-bottom) + 10px);
+    padding-left: calc(var(--safe-left) + 10px);
+    padding-right: calc(var(--safe-right) + 10px);
+  }
+}
+
+.mobile-main-safe {
+  padding-top: calc(3.5rem + var(--safe-top));
+  padding-bottom: calc(5rem + var(--safe-bottom));
+}
+
+@media (min-width: 768px) {
+  .mobile-main-safe {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
 }
 
 .planner-card {

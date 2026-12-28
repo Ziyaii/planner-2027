@@ -69,7 +69,7 @@ export const InkToolbar: React.FC<InkToolbarProps> = ({
 }) => {
   if (!active) {
     return (
-      <div className="fixed bottom-20 right-3.5 md:bottom-5 md:right-5 z-40 flex items-center gap-2">
+      <div className="fixed bottom-[calc(5rem+var(--safe-bottom))] right-3.5 md:bottom-[calc(1.25rem+var(--safe-bottom))] md:right-5 z-40 flex items-center gap-2">
         <button
           onClick={onToggleActive}
           className="flex items-center justify-center gap-2 w-11 h-11 md:w-auto md:h-auto md:px-4 md:py-3 rounded-full shadow-lg transition-transform active:scale-95 cursor-pointer"
@@ -96,7 +96,7 @@ export const InkToolbar: React.FC<InkToolbarProps> = ({
 
   return (
     <div
-      className="fixed bottom-20 md:bottom-4 left-1/2 md:left-[calc(50%+32px)] -translate-x-1/2 z-40 flex flex-col gap-2 px-3.5 py-2.5 rounded-2xl shadow-2xl w-[94vw] md:w-[calc(100vw-96px)] max-w-[660px]"
+      className="fixed bottom-[calc(5rem+var(--safe-bottom))] md:bottom-[calc(1.25rem+var(--safe-bottom))] left-1/2 md:left-[calc(50%+32px)] -translate-x-1/2 z-40 flex flex-col gap-2 px-3.5 py-2.5 rounded-2xl shadow-2xl w-[94vw] md:w-[calc(100vw-96px)] max-w-[660px]"
       style={{
         background: 'var(--bg-card)',
         border: '1px solid var(--border-strong)',

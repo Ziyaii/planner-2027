@@ -384,7 +384,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         style={{
           background: 'var(--bg-shell)',
           borderColor: 'var(--border-subtle)',
-          paddingTop: 'env(safe-area-inset-top)',
+          paddingTop: 'var(--safe-top)',
         }}
       >
         <div className="h-14 px-3 flex items-center justify-between">
@@ -438,7 +438,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className="fixed inset-0 bg-black/55 backdrop-blur-xs"
             onClick={onCloseMobileDrawer}
           />
-          <div className="relative z-10 h-full shadow-2xl">
+          <div
+            className="relative z-10 h-full shadow-2xl"
+            style={{
+              background: 'var(--bg-sidebar)',
+              paddingTop: 'var(--safe-top)',
+              paddingBottom: 'var(--safe-bottom)',
+            }}
+          >
             {renderPanelContent(true)}
           </div>
         </div>
@@ -450,7 +457,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         style={{
           background: 'var(--bg-shell)',
           borderColor: 'var(--border-subtle)',
-          paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))',
+          paddingBottom: 'max(0.5rem, var(--safe-bottom))',
         }}
       >
         {mobileBottomItems.map((item) => {
@@ -479,7 +486,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className="fixed inset-0 bg-black/50 backdrop-blur-xs"
             onClick={onToggleSidebar}
           />
-          <div className="relative z-10 h-full ml-16 shadow-2xl">
+          <div
+            className="relative z-10 h-full ml-16 shadow-2xl"
+            style={{
+              background: 'var(--bg-sidebar)',
+              paddingTop: 'var(--safe-top)',
+              paddingBottom: 'var(--safe-bottom)',
+            }}
+          >
             {renderPanelContent(true)}
           </div>
         </div>

@@ -8,6 +8,13 @@ const config: CapacitorConfig = {
     backgroundColor: '#27070d',
     allowMixedContent: true,
   },
+  plugins: {
+    SystemBars: {
+      insetsHandling: 'css',
+      style: 'DARK',
+      hidden: false,
+    },
+  },
 };
 
 export default config;
