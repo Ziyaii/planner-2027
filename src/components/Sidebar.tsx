@@ -380,52 +380,54 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       {/* ===== MOBILE TOP BAR (< 768px) ===== */}
       <header
-        className="md:hidden fixed top-0 inset-x-0 z-30 h-14 px-3 flex items-center justify-between border-b select-none"
+        className="md:hidden fixed top-0 inset-x-0 z-30 border-b select-none"
         style={{
           background: 'var(--bg-shell)',
           borderColor: 'var(--border-subtle)',
           paddingTop: 'env(safe-area-inset-top)',
         }}
       >
-        <div className="flex items-center gap-2.5">
-          <button
-            onClick={onToggleMobileDrawer}
-            className="w-9 h-9 rounded-xl flex items-center justify-center border cursor-pointer"
-            style={{ borderColor: 'var(--border-subtle)', color: 'var(--accent)' }}
-            aria-label="Abrir menu"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-          <button
-            onClick={() => handleSelectView('inicio')}
-            className="flex items-baseline gap-1.5 cursor-pointer"
-          >
-            <span className="font-editorial text-2xl font-semibold leading-none" style={{ color: 'var(--accent)' }}>
-              Planner &apos;{String(year).slice(-2)}
-            </span>
-          </button>
-        </div>
+        <div className="h-14 px-3 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={onToggleMobileDrawer}
+              className="w-9 h-9 rounded-xl flex items-center justify-center border cursor-pointer"
+              style={{ borderColor: 'var(--border-subtle)', color: 'var(--accent)' }}
+              aria-label="Abrir menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <button
+              onClick={() => handleSelectView('inicio')}
+              className="flex items-baseline gap-1.5 cursor-pointer"
+            >
+              <span className="font-editorial text-2xl font-semibold leading-none" style={{ color: 'var(--accent)' }}>
+                Planner &apos;{String(year).slice(-2)}
+              </span>
+            </button>
+          </div>
 
-        <div className="flex items-center gap-1.5">
-          <button
-            onClick={onOpenPdfExport}
-            className="w-9 h-9 rounded-xl flex items-center justify-center border cursor-pointer"
-            style={{ borderColor: 'var(--border-subtle)', color: 'var(--accent)' }}
-            title="PDF Samsung Notes"
-          >
-            <Download className="w-4 h-4" />
-          </button>
-          <button
-            onClick={onOpenCalendarSettings}
-            className="relative w-9 h-9 rounded-xl flex items-center justify-center border cursor-pointer"
-            style={{ borderColor: 'var(--border-subtle)', color: 'var(--accent)' }}
-            title="Google Agenda & Nuvem"
-          >
-            <Settings className="w-4 h-4" />
-            {googleConnected && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#b9cad8] ring-2 ring-[#27070d]" />
-            )}
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={onOpenPdfExport}
+              className="w-9 h-9 rounded-xl flex items-center justify-center border cursor-pointer"
+              style={{ borderColor: 'var(--border-subtle)', color: 'var(--accent)' }}
+              title="PDF Samsung Notes"
+            >
+              <Download className="w-4 h-4" />
+            </button>
+            <button
+              onClick={onOpenCalendarSettings}
+              className="relative w-9 h-9 rounded-xl flex items-center justify-center border cursor-pointer"
+              style={{ borderColor: 'var(--border-subtle)', color: 'var(--accent)' }}
+              title="Google Agenda & Nuvem"
+            >
+              <Settings className="w-4 h-4" />
+              {googleConnected && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#b9cad8] ring-2 ring-[#27070d]" />
+              )}
+            </button>
+          </div>
         </div>
       </header>
 

@@ -483,7 +483,7 @@ export default function App() {
         {/* Scrollable Main Planner Sheet + Transparent Vector Ink Overlay */}
         <main
           ref={mainRef}
-          className="flex-1 min-w-0 h-full overflow-y-auto overflow-x-hidden relative pt-14 pb-20 md:pt-0 md:pb-0"
+          className="flex-1 min-w-0 h-full overflow-y-auto overflow-x-hidden relative pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(5rem+env(safe-area-inset-bottom))] md:pt-0 md:pb-0"
         >
           <div className="relative min-h-full max-w-6xl mx-auto px-3 sm:px-6 md:px-7 py-4 md:py-5">
             {activeView === 'inicio' && (
