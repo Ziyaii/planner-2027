@@ -24,10 +24,11 @@ import {
   savePlannerData,
 } from './utils/storage';
 import {
+  clearSavedGoogleToken,
   createGoogleCalendarEvent,
   downloadPlannerFromGoogleDrive,
   fetchGoogleCalendarEvents,
-  getDemoGoogleEvents,
+  loadSavedGoogleToken,
   requestGoogleAccessToken,
   uploadPlannerToGoogleDrive,
 } from './utils/googleCalendar';
@@ -68,8 +69,8 @@ export default function App() {
     };
   }, []);
 
-  // Google Calendar session token (in-memory)
-  const [googleToken, setGoogleToken] = useState<string | null>(null);
+  // Google Calendar session token (restored if still valid for this hour)
+  const [googleToken, setGoogleToken] = useState<string | null>(() => loadSavedGoogleToken());
   const [googleEvents, setGoogleEvents] = useState<PlannerEvent[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
@@ -275,13 +276,10 @@ export default function App() {
     savePageInk(pageKey, []);
   };
 
-  // Combine local + Google + optional demo events
+  // Combine local + Google events (no demo/example clutter)
   const allEvents = useMemo(() => {
-    const demo = data.settings.googleCalendar.showDemoEvents
-      ? getDemoGoogleEvents(data.settings.year)
-      : [];
-    return [...googleEvents, ...data.events, ...demo];
-  }, [googleEvents, data.events, data.settings.googleCalendar.showDemoEvents, data.settings.year]);
+    return [...googleEvents, ...data.events];
+  }, [googleEvents, data.events]);
 
   const dayEvents = useMemo(
     () =>
@@ -477,9 +475,56 @@ export default function App() {
         data.settings.googleCalendar.calendarId || 'primary'
       );
       setGoogleEvents(fetched);
-      setSyncMessage(`Atualizado! ${fetched.length} eventos sincronizados.`);
+
+      // Also sync planner data with Google Drive (pull if Drive is strictly newer and no unsynced local edits; else push)
+      let cloudSuffix = '';
+      try {
+        const remote = await downloadPlannerFromGoogleDrive(googleToken);
+        const localSyncMs = data.settings.googleCalendar.lastSyncedAt
+          ? Date.parse(data.settings.googleCalendar.lastSyncedAt)
+          : 0;
+        const localModMs = Math.max(
+          lastLocalModifiedMsRef.current,
+          data.settings.lastLocalModifiedAt ? Date.parse(data.settings.lastLocalModifiedAt) || 0 : 0
+        );
+        const remoteMs = remote?.modifiedTime ? Date.parse(remote.modifiedTime) : 0;
+        const hasUnsyncedLocalEdits = localModMs > localSyncMs + 2000;
+
+        if (remote && remoteMs > Math.max(localSyncMs, localModMs) + 3000 && !hasUnsyncedLocalEdits) {
+          suppressCloudUploadRef.current = true;
+          const restored = await importAllBackup(remote.json);
+          restored.settings.googleCalendar.clientId = data.settings.googleCalendar.clientId;
+          restored.settings.googleCalendar.lastSyncedAt = new Date().toISOString();
+          setData(restored);
+          const freshInk = await loadPageInk(pageKey);
+          setPageStrokes(freshInk);
+          cloudSuffix = ' • Dados mais recentes baixados do Drive!';
+        } else {
+          const nowIso = new Date().toISOString();
+          const nextData: PlannerData = {
+            ...data,
+            settings: {
+              ...data.settings,
+              lastLocalModifiedAt: nowIso,
+              googleCalendar: { ...data.settings.googleCalendar, lastSyncedAt: nowIso },
+            },
+          };
+          await savePlannerData(nextData, { force: true });
+          const json = await exportAllBackup(nextData);
+          await uploadPlannerToGoogleDrive(googleToken, json);
+          suppressCloudUploadRef.current = true;
+          setData(nextData);
+          cloudSuffix = ' • Progresso salvo no Drive!';
+        }
+      } catch {
+        // Calendar succeeded even if Drive check failed
+      }
+
+      setSyncMessage(`Sincronizado! ${fetched.length} eventos na agenda${cloudSuffix}`);
     } catch (err) {
-      setSyncMessage(err instanceof Error ? err.message : 'Erro ao sincronizar.');
+      clearSavedGoogleToken();
+      setGoogleToken(null);
+      setSyncMessage(err instanceof Error ? err.message : 'Sessão expirada — toque em Conectar novamente.');
     } finally {
       setIsSyncing(false);
     }
@@ -819,6 +864,28 @@ export default function App() {
 
       <PdfDownloadModal open={pdfModalOpen} onClose={() => setPdfModalOpen(false)} />
       <AppUpdateChecker />
+
+      {/* Clear floating sync toast when Settings modal is closed */}
+      {syncMessage && !calendarModalOpen && (
+        <div
+          className="fixed top-[calc(4rem+var(--safe-top))] md:top-5 right-4 z-[70] max-w-sm px-4 py-2.5 rounded-2xl shadow-2xl border flex items-center gap-3 text-xs font-medium"
+          style={{
+            background: 'var(--bg-card)',
+            borderColor: 'var(--border-strong)',
+            color: 'var(--accent)',
+          }}
+        >
+          <span className="flex-1 leading-snug">{syncMessage}</span>
+          <button
+            type="button"
+            onClick={() => setSyncMessage(null)}
+            className="opacity-70 hover:opacity-100 cursor-pointer font-bold px-1"
+            aria-label="Fechar aviso"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Editorial Launch Splash Screen (Versão B — PLANner 2027) */}
       {showSplash && (

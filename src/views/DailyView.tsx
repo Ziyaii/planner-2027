@@ -344,11 +344,12 @@ export const DailyView: React.FC<DailyViewProps> = ({
                         tasks: cur.tasks.filter((t) => t.id !== task.id),
                       }))
                     }
-                    className="opacity-0 group-hover:opacity-70 hover:opacity-100 p-1 cursor-pointer transition"
+                    className="opacity-70 hover:opacity-100 p-1.5 rounded-lg cursor-pointer transition shrink-0"
                     style={{ color: 'var(--text-muted)' }}
-                    title="Remover"
+                    title="Remover tarefa"
+                    aria-label="Remover tarefa"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               ))}
@@ -474,10 +475,12 @@ export const DailyView: React.FC<DailyViewProps> = ({
                         {ev.source === 'local' && (
                           <button
                             onClick={() => onDeleteEvent(ev.id)}
-                            className="opacity-0 group-hover:opacity-75 p-1 cursor-pointer"
+                            className="opacity-70 hover:opacity-100 p-1.5 rounded-lg cursor-pointer transition shrink-0"
                             style={{ color: 'var(--text-muted)' }}
+                            title="Remover evento"
+                            aria-label="Remover evento"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         )}
                       </div>
@@ -527,7 +530,7 @@ export const DailyView: React.FC<DailyViewProps> = ({
                         {matching.map((ev) => (
                           <div
                             key={ev.id}
-                            className="px-3 py-1.5 rounded-xl border-l-[3px]"
+                            className="px-3 py-1.5 rounded-xl border-l-[3px] flex items-center justify-between gap-2"
                             style={{
                               background: 'var(--bg-card-soft)',
                               borderLeftColor: 'var(--accent)',
@@ -540,6 +543,17 @@ export const DailyView: React.FC<DailyViewProps> = ({
                               enabled={data.settings.handwriting.enabledForCalendar}
                               sizePx={19}
                             />
+                            {ev.source === 'local' && (
+                              <button
+                                onClick={() => onDeleteEvent(ev.id)}
+                                className="opacity-70 hover:opacity-100 p-1 rounded-lg cursor-pointer shrink-0"
+                                style={{ color: 'var(--text-muted)' }}
+                                title="Remover evento"
+                                aria-label="Remover evento"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         ))}
                       </div>

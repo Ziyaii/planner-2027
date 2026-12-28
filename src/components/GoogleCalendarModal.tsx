@@ -94,14 +94,21 @@ export const GoogleCalendarModal: React.FC<GoogleCalendarModalProps> = ({
               <h3 className="text-xs uppercase tracking-[0.16em] font-semibold" style={{ color: 'var(--accent)' }}>
                 Conta Google (Agenda + Drive Nuvem)
               </h3>
-              {settings.connectedEmail && (
+              {isConnectedSession ? (
+                <span
+                  className="text-[11px] px-2.5 py-0.5 rounded-full font-semibold"
+                  style={{ background: 'var(--accent)', color: 'var(--accent-text)' }}
+                >
+                  Conectado ✓ {settings.connectedEmail ? `• ${settings.connectedEmail}` : ''}
+                </span>
+              ) : settings.connectedEmail ? (
                 <span
                   className="text-[11px] px-2.5 py-0.5 rounded-full font-medium"
-                  style={{ background: 'var(--blue-surface)', color: 'var(--blue-surface-text)' }}
+                  style={{ background: 'var(--bg-card-soft)', color: 'var(--text-muted)' }}
                 >
-                  {settings.connectedEmail}
+                  Sessão expirada • toque em Conectar
                 </span>
-              )}
+              ) : null}
             </div>
 
             <div className="space-y-2">
@@ -182,15 +189,6 @@ export const GoogleCalendarModal: React.FC<GoogleCalendarModalProps> = ({
                 {statusMessage}
               </div>
             )}
-
-            <label className="flex items-center gap-2 text-xs cursor-pointer pt-1">
-              <input
-                type="checkbox"
-                checked={settings.showDemoEvents}
-                onChange={(e) => onUpdateSettings({ ...settings, showDemoEvents: e.target.checked })}
-              />
-              <span>Mostrar eventos de exemplo na agenda</span>
-            </label>
 
             <details className="rounded-2xl p-3.5 text-xs" style={{ background: 'var(--bg-card-soft)' }}>
               <summary className="font-semibold cursor-pointer" style={{ color: 'var(--accent)' }}>
