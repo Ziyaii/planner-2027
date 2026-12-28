@@ -4,3 +4,9 @@ dist
 *.log
 # Avoid duplicating root PDFs in git (they live in public/ and get published automatically)
 /Planner_2027_SamsungNotes_*.pdf
+# Android local build artifacts
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
