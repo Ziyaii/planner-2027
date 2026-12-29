@@ -37,9 +37,10 @@ export const ExtrasView: React.FC<ExtrasViewProps> = ({
   // Habit form
   const [habitName, setHabitName] = useState('');
 
-  // Book form
+  // Book form & filter
   const [bookTitle, setBookTitle] = useState('');
   const [bookAuthor, setBookAuthor] = useState('');
+  const [bookFilter, setBookFilter] = useState<'todos' | BookItem['status']>('todos');
 
   // Notebook
   const [activeNoteId, setActiveNoteId] = useState(data.notebooks[0]?.id || 'nb1');
@@ -362,6 +363,25 @@ export const ExtrasView: React.FC<ExtrasViewProps> = ({
   }
 
   if (activeView === 'leituras') {
+    const counts = {
+      todos: data.books.length,
+      lendo: data.books.filter((b) => b.status === 'lendo').length,
+      quero_ler: data.books.filter((b) => b.status === 'quero_ler').length,
+      lido: data.books.filter((b) => b.status === 'lido').length,
+    };
+
+    const filteredBooks =
+      bookFilter === 'todos'
+        ? data.books
+        : data.books.filter((b) => b.status === bookFilter);
+
+    const filterTabs: { id: 'todos' | BookItem['status']; label: string; count: number }[] = [
+      { id: 'todos', label: 'Todos', count: counts.todos },
+      { id: 'lendo', label: 'Lendo', count: counts.lendo },
+      { id: 'quero_ler', label: 'Quero ler', count: counts.quero_ler },
+      { id: 'lido', label: 'Lido', count: counts.lido },
+    ];
+
     const addBook = (e: React.FormEvent) => {
       e.preventDefault();
       if (!bookTitle.trim()) return;
@@ -369,7 +389,7 @@ export const ExtrasView: React.FC<ExtrasViewProps> = ({
         id: `bk-${Date.now()}`,
         title: bookTitle.trim(),
         author: bookAuthor.trim() || 'Autor(a)',
-        status: 'quero_ler',
+        status: bookFilter === 'todos' ? 'quero_ler' : bookFilter,
         rating: 0,
         notes: '',
       };
@@ -380,104 +400,162 @@ export const ExtrasView: React.FC<ExtrasViewProps> = ({
 
     return (
       <div className="space-y-5 pb-24">
-        <div className="planner-card p-5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="text-[11px] uppercase tracking-[0.2em]" style={{ color: 'var(--text-muted)' }}>
-              Estante 2027
+        <div className="planner-card p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-[11px] uppercase tracking-[0.2em]" style={{ color: 'var(--text-muted)' }}>
+                Estante 2027
+              </div>
+              <h1 className="font-editorial text-4xl font-semibold" style={{ color: 'var(--accent)' }}>
+                Minhas Leituras
+              </h1>
             </div>
-            <h1 className="font-editorial text-4xl font-semibold" style={{ color: 'var(--accent)' }}>
-              Minhas Leituras
-            </h1>
+            <form onSubmit={addBook} className="flex flex-wrap gap-2">
+              <input
+                type="text"
+                value={bookTitle}
+                onChange={(e) => setBookTitle(e.target.value)}
+                placeholder="Título do livro"
+                className="px-3 py-2 rounded-xl text-sm focus:outline-none"
+                style={{ background: 'var(--bg-card-soft)', color: 'var(--text-primary)' }}
+              />
+              <input
+                type="text"
+                value={bookAuthor}
+                onChange={(e) => setBookAuthor(e.target.value)}
+                placeholder="Autor(a)"
+                className="px-3 py-2 rounded-xl text-sm focus:outline-none"
+                style={{ background: 'var(--bg-card-soft)', color: 'var(--text-primary)' }}
+              />
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                style={{ background: 'var(--accent)', color: 'var(--accent-text)' }}
+              >
+                + Adicionar
+              </button>
+            </form>
           </div>
-          <form onSubmit={addBook} className="flex flex-wrap gap-2">
-            <input
-              type="text"
-              value={bookTitle}
-              onChange={(e) => setBookTitle(e.target.value)}
-              placeholder="Título do livro"
-              className="px-3 py-2 rounded-xl text-sm focus:outline-none"
-              style={{ background: 'var(--bg-card-soft)', color: 'var(--text-primary)' }}
-            />
-            <input
-              type="text"
-              value={bookAuthor}
-              onChange={(e) => setBookAuthor(e.target.value)}
-              placeholder="Autor(a)"
-              className="px-3 py-2 rounded-xl text-sm focus:outline-none"
-              style={{ background: 'var(--bg-card-soft)', color: 'var(--text-primary)' }}
-            />
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
-              style={{ background: 'var(--accent)', color: 'var(--accent-text)' }}
-            >
-              + Adicionar
-            </button>
-          </form>
+
+          {/* Filter Tabs: Todos / Lendo / Quero ler / Lido */}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {filterTabs.map((tab) => {
+              const active = bookFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setBookFilter(tab.id)}
+                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 border"
+                  style={{
+                    background: active ? 'var(--accent)' : 'var(--bg-card-soft)',
+                    color: active ? 'var(--accent-text)' : 'var(--text-primary)',
+                    borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                  }}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className="text-[10px] px-1.5 py-0.2 rounded-full font-bold"
+                    style={{
+                      background: active ? 'rgba(0,0,0,0.18)' : 'var(--bg-card)',
+                      color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {data.books.map((bk) => (
-            <div key={bk.id} className="planner-card p-5 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-base font-semibold">{bk.title}</h3>
-                  <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{bk.author}</p>
+        {filteredBooks.length === 0 ? (
+          <div className="planner-card p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+            {bookFilter === 'todos'
+              ? 'Nenhum livro adicionado na sua estante ainda.'
+              : `Nenhum livro em "${filterTabs.find((t) => t.id === bookFilter)?.label}" ainda.`}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filteredBooks.map((bk) => (
+              <div key={bk.id} className="planner-card p-5 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-base font-semibold break-words">{bk.title}</h3>
+                    <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{bk.author}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <select
+                      value={bk.status}
+                      onChange={(e) =>
+                        onUpdateData((prev) => ({
+                          ...prev,
+                          books: prev.books.map((b) =>
+                            b.id === bk.id ? { ...b, status: e.target.value as BookItem['status'] } : b
+                          ),
+                        }))
+                      }
+                      className="text-xs px-2.5 py-1 rounded-full font-medium focus:outline-none cursor-pointer"
+                      style={{ background: 'var(--blue-surface)', color: 'var(--blue-surface-text)' }}
+                    >
+                      <option value="quero_ler">Quero ler</option>
+                      <option value="lendo">Lendo</option>
+                      <option value="lido">Lido</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateData((prev) => ({
+                          ...prev,
+                          books: prev.books.filter((b) => b.id !== bk.id),
+                        }))
+                      }
+                      className="p-1.5 rounded-lg opacity-70 hover:opacity-100 cursor-pointer transition"
+                      style={{ color: 'var(--text-muted)' }}
+                      title="Excluir leitura"
+                      aria-label="Excluir leitura"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
-                <select
-                  value={bk.status}
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <button
+                      key={s}
+                      onClick={() =>
+                        onUpdateData((prev) => ({
+                          ...prev,
+                          books: prev.books.map((b) => (b.id === bk.id ? { ...b, rating: s } : b)),
+                        }))
+                      }
+                      className="cursor-pointer"
+                    >
+                      <Star
+                        className="w-4 h-4"
+                        style={{ color: 'var(--accent)' }}
+                        fill={s <= bk.rating ? 'currentColor' : 'none'}
+                      />
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  value={bk.notes}
                   onChange={(e) =>
                     onUpdateData((prev) => ({
                       ...prev,
-                      books: prev.books.map((b) =>
-                        b.id === bk.id ? { ...b, status: e.target.value as BookItem['status'] } : b
-                      ),
+                      books: prev.books.map((b) => (b.id === bk.id ? { ...b, notes: e.target.value } : b)),
                     }))
                   }
-                  className="text-xs px-2.5 py-1 rounded-full font-medium focus:outline-none"
-                  style={{ background: 'var(--blue-surface)', color: 'var(--blue-surface-text)' }}
-                >
-                  <option value="quero_ler">Quero ler</option>
-                  <option value="lendo">Lendo</option>
-                  <option value="lido">Lido</option>
-                </select>
+                  rows={2}
+                  placeholder="Citações e impressões..."
+                  className="w-full rounded-xl p-2.5 text-xs resize-none focus:outline-none"
+                  style={{ background: 'var(--bg-card-soft)', color: 'var(--text-primary)' }}
+                />
               </div>
-              <div className="flex items-center gap-1">
-                {[1, 2, 3, 4, 5].map((s) => (
-                  <button
-                    key={s}
-                    onClick={() =>
-                      onUpdateData((prev) => ({
-                        ...prev,
-                        books: prev.books.map((b) => (b.id === bk.id ? { ...b, rating: s } : b)),
-                      }))
-                    }
-                    className="cursor-pointer"
-                  >
-                    <Star
-                      className="w-4 h-4"
-                      style={{ color: 'var(--accent)' }}
-                      fill={s <= bk.rating ? 'currentColor' : 'none'}
-                    />
-                  </button>
-                ))}
-              </div>
-              <textarea
-                value={bk.notes}
-                onChange={(e) =>
-                  onUpdateData((prev) => ({
-                    ...prev,
-                    books: prev.books.map((b) => (b.id === bk.id ? { ...b, notes: e.target.value } : b)),
-                  }))
-                }
-                rows={2}
-                placeholder="Citações e impressões..."
-                className="w-full rounded-xl p-2.5 text-xs resize-none focus:outline-none"
-                style={{ background: 'var(--bg-card-soft)', color: 'var(--text-primary)' }}
-              />
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     );
   }
