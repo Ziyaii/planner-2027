@@ -5,6 +5,8 @@ import {
   CalendarDays,
   CalendarRange,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Compass,
   Download,
   GraduationCap,
@@ -24,6 +26,7 @@ import {
   fromDateKey,
   getMonthGrid,
   getOrderedWeekdayLetters,
+  getTodayDateKey,
 } from '../utils/dates';
 
 interface SidebarProps {
@@ -72,8 +75,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   events,
 }) => {
   const curDate = fromDateKey(selectedDate);
+  const activeYear = curDate.getFullYear();
   const activeMonth = curDate.getMonth();
-  const miniCells = getMonthGrid(year, activeMonth, weekStart);
+  const todayKey = getTodayDateKey();
+  const miniCells = getMonthGrid(activeYear, activeMonth, weekStart);
   const weekdayLetters = getOrderedWeekdayLetters(weekStart);
 
   const eventDatesSet = new Set(events.map((e) => e.date));
@@ -123,12 +128,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const handleMonthClick = (monthIdx: number) => {
-    const newDate = `${year}-${String(monthIdx + 1).padStart(2, '0')}-01`;
+    const newDate = `${activeYear}-${String(monthIdx + 1).padStart(2, '0')}-01`;
     onSelectDate(newDate, false);
     if (activeView !== 'mensal' && activeView !== 'diario' && activeView !== 'semanal') {
       onSelectView('mensal');
     }
     onCloseMobileDrawer();
+  };
+
+  const shiftMiniMonth = (delta: number) => {
+    const next = new Date(activeYear, activeMonth + delta, 1);
+    const dk = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-01`;
+    onSelectDate(dk, false);
+  };
+
+  const shiftSidebarYear = (delta: number) => {
+    const targetYear = activeYear + delta;
+    const maxDay = new Date(targetYear, activeMonth + 1, 0).getDate();
+    const day = Math.min(curDate.getDate(), maxDay);
+    const dk = `${targetYear}-${String(activeMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    onSelectDate(dk, false);
   };
 
   const renderPanelContent = (isMobile = false) => (
@@ -276,11 +295,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* 12 Months */}
         <div className="space-y-0.5">
-          <div
-            className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-widest"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            Meses {year}
+          <div className="flex items-center justify-between px-2 pb-1">
+            <span
+              className="text-[10px] font-semibold uppercase tracking-widest"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              Meses {activeYear}
+            </span>
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => shiftSidebarYear(-1)}
+                className="w-5 h-5 rounded-md flex items-center justify-center cursor-pointer opacity-75 hover:opacity-100"
+                style={{ color: 'var(--text-secondary)' }}
+                title="Ano anterior"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => shiftSidebarYear(1)}
+                className="w-5 h-5 rounded-md flex items-center justify-center cursor-pointer opacity-75 hover:opacity-100"
+                style={{ color: 'var(--text-secondary)' }}
+                title="Próximo ano"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-0.5">
             {MONTHS_PT.map((m, idx) => {
@@ -315,17 +356,49 @@ export const Sidebar: React.FC<SidebarProps> = ({
         className="mt-3 pt-3 border-t shrink-0"
         style={{ borderColor: 'var(--border-subtle)' }}
       >
-        <div className="flex items-center justify-between mb-1.5 px-1">
+        <div className="flex items-center justify-between mb-1.5 px-1 gap-1">
+          <div className="flex items-center gap-1 min-w-0">
+            <button
+              type="button"
+              onClick={() => shiftMiniMonth(-1)}
+              className="w-5 h-5 rounded-md flex items-center justify-center cursor-pointer opacity-75 hover:opacity-100"
+              style={{ color: 'var(--text-secondary)' }}
+              title="Mês anterior"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={() => handleSelectView('mensal')}
+              className="text-xs font-semibold cursor-pointer hover:underline truncate"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              {MONTHS_PT[activeMonth].slice(0, 3)} {activeYear}
+            </button>
+            <button
+              type="button"
+              onClick={() => shiftMiniMonth(1)}
+              className="w-5 h-5 rounded-md flex items-center justify-center cursor-pointer opacity-75 hover:opacity-100"
+              style={{ color: 'var(--text-secondary)' }}
+              title="Próximo mês"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
           <button
-            onClick={() => handleSelectView('mensal')}
-            className="text-xs font-semibold cursor-pointer hover:underline"
-            style={{ color: 'var(--text-primary)' }}
+            type="button"
+            onClick={() => {
+              onSelectDate(todayKey, true);
+              onCloseMobileDrawer();
+            }}
+            className="text-[10px] font-semibold px-2 py-0.5 rounded-full cursor-pointer shrink-0"
+            style={{
+              background: selectedDate === todayKey ? 'var(--accent)' : 'var(--bg-card-soft)',
+              color: selectedDate === todayKey ? 'var(--accent-text)' : 'var(--accent)',
+            }}
+            title="Ir para o dia de hoje"
           >
-            {MONTHS_PT[activeMonth]} .{String(activeMonth + 1).padStart(2, '0')}
+            Hoje
           </button>
-          <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-            {weekStart === 0 ? 'Dom' : 'Seg'}
-          </span>
         </div>
         <div className="grid grid-cols-7 gap-0.5 text-center mb-1">
           {weekdayLetters.map((l, i) => (
@@ -341,6 +414,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="grid grid-cols-7 gap-0.5 text-center">
           {miniCells.map((cell) => {
             const isSelected = cell.dateKey === selectedDate;
+            const isToday = cell.dateKey === todayKey;
             const hasEvent = eventDatesSet.has(cell.dateKey);
             return (
               <button
@@ -358,7 +432,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     ? 'var(--text-primary)'
                     : 'var(--text-muted)',
                   opacity: cell.inMonth ? 1 : 0.38,
-                  fontWeight: isSelected ? 600 : 400,
+                  fontWeight: isSelected || isToday ? 700 : 400,
+                  boxShadow: isToday && !isSelected ? 'inset 0 0 0 1.4px var(--accent)' : undefined,
                 }}
               >
                 {cell.day}

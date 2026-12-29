@@ -6,6 +6,7 @@ import {
   fromDateKey,
   getMonthGrid,
   getOrderedWeekdayShorts,
+  getTodayDateKey,
 } from '../utils/dates';
 import { HandwrittenText } from '../components/HandwrittenText';
 
@@ -28,6 +29,9 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({
   const cur = fromDateKey(selectedDate);
   const year = cur.getFullYear();
   const monthIndex = cur.getMonth();
+  const todayKey = getTodayDateKey();
+  const todayDate = fromDateKey(todayKey);
+  const isCurrentMonth = year === todayDate.getFullYear() && monthIndex === todayDate.getMonth();
   const cells = getMonthGrid(year, monthIndex, data.settings.weekStart);
   const weekdayShorts = getOrderedWeekdayShorts(data.settings.weekStart);
   const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
@@ -57,6 +61,19 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({
           >
             <ChevronRight className="w-4 h-4" />
           </button>
+          {!isCurrentMonth && (
+            <button
+              onClick={() => onSelectDate(todayKey, false)}
+              className="px-3 h-8 rounded-full text-xs font-semibold cursor-pointer border"
+              style={{
+                background: 'var(--bg-card-soft)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--accent)',
+              }}
+            >
+              Hoje
+            </button>
+          )}
           <div className="flex items-baseline gap-3">
             <h1 className="font-editorial text-4xl sm:text-5xl font-semibold" style={{ color: 'var(--accent)' }}>
               {MONTHS_PT[monthIndex]}
@@ -91,6 +108,7 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({
             const evs = allEvents.filter((e) => e.date === cell.dateKey);
             const taskCount = data.daily[cell.dateKey]?.tasks.length || 0;
             const isSelected = cell.dateKey === selectedDate;
+            const isTodayCell = cell.dateKey === todayKey;
             return (
               <button
                 key={cell.dateKey}
@@ -102,16 +120,25 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({
                     : cell.inMonth
                     ? 'var(--bg-card)'
                     : 'var(--bg-card-soft)',
-                  borderColor: isSelected ? 'var(--accent)' : 'var(--border-subtle)',
+                  borderColor: isSelected || isTodayCell ? 'var(--accent)' : 'var(--border-subtle)',
+                  boxShadow: isTodayCell ? 'inset 0 0 0 1px var(--accent)' : undefined,
                   opacity: cell.inMonth ? 1 : 0.45,
                 }}
               >
                 <div className="flex items-center justify-between w-full">
                   <span
-                    className="text-[11px] sm:text-xs font-semibold"
-                    style={{ color: isSelected ? 'var(--blue-surface-text)' : 'var(--text-primary)' }}
+                    className="text-[11px] sm:text-xs font-semibold flex items-center gap-1"
+                    style={{ color: isSelected || isTodayCell ? 'var(--accent)' : 'var(--text-primary)' }}
                   >
-                    {cell.day}
+                    <span>{cell.day}</span>
+                    {isTodayCell && (
+                      <span
+                        className="hidden sm:inline-block text-[8px] uppercase tracking-wider px-1.5 py-0.2 rounded-full font-bold"
+                        style={{ background: 'var(--accent)', color: 'var(--accent-text)' }}
+                      >
+                        Hoje
+                      </span>
+                    )}
                   </span>
                   {taskCount > 0 && (
                     <span

@@ -4,6 +4,7 @@ import type { PlannerData, PlannerEvent, WeeklyEntry } from '../types';
 import {
   addDays,
   formatDayHeader,
+  getTodayDateKey,
   getWeekDates,
   getWeekKey,
   getWeekNumber,
@@ -30,6 +31,8 @@ export const WeeklyView: React.FC<WeeklyViewProps> = ({
   const weekDates = getWeekDates(selectedDate, data.settings.weekStart);
   const weekNum = getWeekNumber(selectedDate, data.settings.weekStart);
   const weekKey = getWeekKey(selectedDate, data.settings.weekStart);
+  const todayKey = getTodayDateKey();
+  const isCurrentWeek = weekDates.includes(todayKey);
   const entry = data.weekly[weekKey] || { focus: '', notes: '', chores: [] };
 
   const firstH = formatDayHeader(weekDates[0]);
@@ -66,9 +69,22 @@ export const WeeklyView: React.FC<WeeklyViewProps> = ({
           >
             <ChevronRight className="w-4 h-4" />
           </button>
+          {!isCurrentWeek && (
+            <button
+              onClick={() => onSelectDate(todayKey, false)}
+              className="px-3 h-8 rounded-full text-xs font-semibold cursor-pointer border"
+              style={{
+                background: 'var(--bg-card-soft)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--accent)',
+              }}
+            >
+              Hoje
+            </button>
+          )}
           <div>
             <div className="text-[11px] uppercase tracking-[0.2em]" style={{ color: 'var(--text-muted)' }}>
-              Planejamento Semanal • {firstH.dayNumber} {firstH.monthName.slice(0, 3)} – {lastH.dayNumber} {lastH.monthName.slice(0, 3)}
+              Planejamento Semanal • {firstH.dayNumber} {firstH.monthName.slice(0, 3)} {firstH.year} – {lastH.dayNumber} {lastH.monthName.slice(0, 3)} {lastH.year}
             </div>
             <h1 className="font-editorial text-3xl font-semibold" style={{ color: 'var(--accent)' }}>
               Semana {String(weekNum).padStart(2, '0')}

@@ -37,7 +37,7 @@ import {
   requestGoogleAccessToken,
   uploadPlannerToGoogleDrive,
 } from './utils/googleCalendar';
-import { getWeekKey } from './utils/dates';
+import { fromDateKey, getTodayDateKey, getWeekKey } from './utils/dates';
 import { Sidebar } from './components/Sidebar';
 import { InkCanvas, type InkToolType } from './components/InkCanvas';
 import { InkToolbar } from './components/InkToolbar';
@@ -56,7 +56,7 @@ export default function App() {
   const [data, setData] = useState<PlannerData>(createInitialData);
   const [loaded, setLoaded] = useState(false);
   const [activeView, setActiveView] = useState<ViewId>('diario');
-  const [selectedDate, setSelectedDate] = useState('2027-01-01');
+  const [selectedDate, setSelectedDate] = useState(() => getTodayDateKey());
 
   // Modals & Mobile Drawer
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
@@ -108,12 +108,14 @@ export default function App() {
     mainRef.current?.scrollTo({ top: 0 });
   }, [activeView]);
 
+  const activeYear = useMemo(() => fromDateKey(selectedDate).getFullYear(), [selectedDate]);
+
   const pageKey = useMemo(() => {
     if (activeView === 'diario') return `daily-${selectedDate}`;
     if (activeView === 'semanal') return `weekly-${getWeekKey(selectedDate, data.settings.weekStart)}`;
     if (activeView === 'mensal') return `monthly-${selectedDate.slice(0, 7)}`;
-    return `view-${activeView}-${data.settings.year}`;
-  }, [activeView, selectedDate, data.settings.weekStart, data.settings.year]);
+    return `view-${activeView}-${activeYear}`;
+  }, [activeView, selectedDate, data.settings.weekStart, activeYear]);
 
   // Initial load from IndexedDB + uploaded custom font
   useEffect(() => {
@@ -844,7 +846,7 @@ export default function App() {
             setData((prev) => ({ ...prev, settings: { ...prev.settings, theme } }))
           }
           weekStart={data.settings.weekStart}
-          year={data.settings.year}
+          year={activeYear}
           sidebarOpen={data.settings.sidebarOpen}
           onToggleSidebar={() =>
             setData((prev) => ({
@@ -950,6 +952,7 @@ export default function App() {
             {activeView === 'anual' && (
               <AnnualView
                 data={data}
+                selectedDate={selectedDate}
                 onSelectDate={handleSelectDate}
                 onToggleAnnualGoal={(id) =>
                   setData((prev) => ({

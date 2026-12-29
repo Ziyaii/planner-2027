@@ -14,6 +14,7 @@ import {
   SCHEDULE_HOURS,
   addDays,
   formatDayHeader,
+  getTodayDateKey,
   getWeekDates,
 } from '../utils/dates';
 import { HandwrittenText } from '../components/HandwrittenText';
@@ -57,6 +58,8 @@ export const DailyView: React.FC<DailyViewProps> = ({
   const entry = data.daily[selectedDate] || EMPTY_DAILY;
   const header = formatDayHeader(selectedDate);
   const weekDates = getWeekDates(selectedDate, data.settings.weekStart);
+  const todayKey = getTodayDateKey();
+  const isToday = selectedDate === todayKey;
 
   const [newTask, setNewTask] = useState('');
   const [newEventTitle, setNewEventTitle] = useState('');
@@ -128,6 +131,20 @@ export const DailyView: React.FC<DailyViewProps> = ({
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
+              {!isToday && (
+                <button
+                  onClick={() => onSelectDate(todayKey)}
+                  className="ml-1 px-2.5 h-8 rounded-full text-xs font-semibold transition cursor-pointer border"
+                  style={{
+                    background: 'var(--bg-card-soft)',
+                    borderColor: 'var(--border-strong)',
+                    color: 'var(--accent)',
+                  }}
+                  title="Voltar para o dia de hoje"
+                >
+                  Hoje
+                </button>
+              )}
             </div>
 
             <div className="flex items-baseline gap-3">
@@ -138,8 +155,18 @@ export const DailyView: React.FC<DailyViewProps> = ({
                 {header.dayNumber}
               </span>
               <div>
-                <div className="text-base font-semibold leading-tight" style={{ color: 'var(--text-primary)' }}>
-                  {header.weekday}
+                <div className="flex items-center gap-2">
+                  <span className="text-base font-semibold leading-tight" style={{ color: 'var(--text-primary)' }}>
+                    {header.weekday}
+                  </span>
+                  {isToday && (
+                    <span
+                      className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-bold"
+                      style={{ background: 'var(--accent)', color: 'var(--accent-text)' }}
+                    >
+                      Hoje
+                    </span>
+                  )}
                 </div>
                 <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
                   {header.monthName} .{String(header.monthIndex + 1).padStart(2, '0')} • {header.year}

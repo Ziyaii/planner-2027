@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import type { ImportantDate, PlannerData } from '../types';
 import {
   MONTHS_SHORT_PT,
+  fromDateKey,
   getMonthGrid,
   getOrderedWeekdayLetters,
+  getTodayDateKey,
 } from '../utils/dates';
 
 interface AnnualViewProps {
   data: PlannerData;
+  selectedDate: string;
   onSelectDate: (dateKey: string, jumpToDaily?: boolean) => void;
   onToggleAnnualGoal: (id: string) => void;
   onAddAnnualGoal: (text: string, quarter: string) => void;
@@ -18,23 +21,25 @@ interface AnnualViewProps {
 
 export const AnnualView: React.FC<AnnualViewProps> = ({
   data,
+  selectedDate,
   onSelectDate,
   onToggleAnnualGoal,
   onAddAnnualGoal,
   onAddImportantDate,
   onDeleteImportantDate,
 }) => {
-  const year = data.settings.year;
+  const todayKey = getTodayDateKey();
+  const [year, setYear] = useState<number>(() => fromDateKey(selectedDate).getFullYear());
   const weekdayLetters = getOrderedWeekdayLetters(data.settings.weekStart);
 
   const [goalText, setGoalText] = useState('');
   const [dateTitle, setDateTitle] = useState('');
-  const [dateValue, setDateValue] = useState(`${year}-01-15`);
+  const [dateValue, setDateValue] = useState(todayKey);
 
   const handleAddGoal = (e: React.FormEvent) => {
     e.preventDefault();
     if (!goalText.trim()) return;
-    onAddAnnualGoal(goalText.trim(), '2027');
+    onAddAnnualGoal(goalText.trim(), String(year));
     setGoalText('');
   };
 
@@ -61,15 +66,48 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
         }}
       >
         <div
-          className="flex flex-wrap items-end justify-between gap-2 border-b pb-3 mb-6"
+          className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 mb-6"
           style={{ borderColor: 'var(--border-strong)' }}
         >
-          <h1 className="font-editorial text-3xl sm:text-5xl font-medium tracking-[0.05em] leading-none">
-            CALENDAR {year}
-          </h1>
-          <span className="text-[11px] uppercase tracking-[0.18em] opacity-75">
-            Clique em qualquer dia
-          </span>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setYear((y) => y - 1)}
+              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer border"
+              style={{ borderColor: 'var(--border-subtle)', color: 'var(--annual-text)' }}
+              title="Ano anterior"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <h1 className="font-editorial text-3xl sm:text-5xl font-medium tracking-[0.05em] leading-none">
+              CALENDAR {year}
+            </h1>
+            <button
+              type="button"
+              onClick={() => setYear((y) => y + 1)}
+              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer border"
+              style={{ borderColor: 'var(--border-subtle)', color: 'var(--annual-text)' }}
+              title="Próximo ano"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setYear(fromDateKey(todayKey).getFullYear());
+                onSelectDate(todayKey, true);
+              }}
+              className="px-3 py-1 rounded-full text-xs font-semibold cursor-pointer border"
+              style={{ borderColor: 'var(--border-strong)', color: 'var(--annual-text)' }}
+            >
+              Ir para Hoje
+            </button>
+            <span className="hidden sm:inline text-[11px] uppercase tracking-[0.18em] opacity-75">
+              Clique em qualquer dia
+            </span>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
@@ -91,16 +129,24 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
                   ))}
                 </div>
                 <div className="grid grid-cols-7 gap-0.5 text-center">
-                  {cells.map((c) => (
-                    <button
-                      key={c.dateKey}
-                      onClick={() => onSelectDate(c.dateKey, true)}
-                      disabled={!c.inMonth}
-                      className="h-6 rounded-md text-[11px] flex items-center justify-center transition cursor-pointer hover:bg-[#b8c8d6] hover:text-[#2b080e] disabled:opacity-0 disabled:pointer-events-none"
-                    >
-                      {c.day}
-                    </button>
-                  ))}
+                  {cells.map((c) => {
+                    const isTodayCell = c.inMonth && c.dateKey === todayKey;
+                    return (
+                      <button
+                        key={c.dateKey}
+                        onClick={() => onSelectDate(c.dateKey, true)}
+                        disabled={!c.inMonth}
+                        className="h-6 rounded-md text-[11px] flex items-center justify-center transition cursor-pointer hover:bg-[#b8c8d6] hover:text-[#2b080e] disabled:opacity-0 disabled:pointer-events-none"
+                        style={
+                          isTodayCell
+                            ? { background: 'var(--accent)', color: 'var(--accent-text)', fontWeight: 700 }
+                            : undefined
+                        }
+                      >
+                        {c.day}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             );
