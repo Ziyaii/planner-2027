@@ -472,17 +472,15 @@ export const DailyView: React.FC<DailyViewProps> = ({
                             </span>
                           </div>
                         </div>
-                        {ev.source === 'local' && (
-                          <button
-                            onClick={() => onDeleteEvent(ev.id)}
-                            className="opacity-70 hover:opacity-100 p-1.5 rounded-lg cursor-pointer transition shrink-0"
-                            style={{ color: 'var(--text-muted)' }}
-                            title="Remover evento"
-                            aria-label="Remover evento"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
+                        <button
+                          onClick={() => onDeleteEvent(ev.id)}
+                          className="opacity-70 hover:opacity-100 p-1.5 rounded-lg cursor-pointer transition shrink-0"
+                          style={{ color: 'var(--text-muted)' }}
+                          title="Remover evento"
+                          aria-label="Remover evento"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     ))}
                   </div>
@@ -543,17 +541,15 @@ export const DailyView: React.FC<DailyViewProps> = ({
                               enabled={data.settings.handwriting.enabledForCalendar}
                               sizePx={19}
                             />
-                            {ev.source === 'local' && (
-                              <button
-                                onClick={() => onDeleteEvent(ev.id)}
-                                className="opacity-70 hover:opacity-100 p-1 rounded-lg cursor-pointer shrink-0"
-                                style={{ color: 'var(--text-muted)' }}
-                                title="Remover evento"
-                                aria-label="Remover evento"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
+                            <button
+                              onClick={() => onDeleteEvent(ev.id)}
+                              className="opacity-70 hover:opacity-100 p-1 rounded-lg cursor-pointer shrink-0"
+                              style={{ color: 'var(--text-muted)' }}
+                              title="Remover evento"
+                              aria-label="Remover evento"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           </div>
                         ))}
                       </div>

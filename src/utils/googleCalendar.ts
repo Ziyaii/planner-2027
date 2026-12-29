@@ -465,8 +465,9 @@ export async function fetchGoogleCalendarEvents(
   year: number,
   calendarId = 'primary'
 ): Promise<PlannerEvent[]> {
-  const timeMin = new Date(year, 0, 1, 0, 0, 0).toISOString();
-  const timeMax = new Date(year, 11, 31, 23, 59, 59).toISOString();
+  // Include previous year (e.g. Dec 2026) and next year so events near year boundaries always sync!
+  const timeMin = new Date(year - 1, 0, 1, 0, 0, 0).toISOString();
+  const timeMax = new Date(year + 1, 11, 31, 23, 59, 59).toISOString();
   const url = new URL(
     `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`
   );
@@ -577,10 +578,29 @@ export async function createGoogleCalendarEvent(
   };
 }
 
+export async function deleteGoogleCalendarEvent(
+  accessToken: string,
+  googleEventId: string,
+  calendarId = 'primary'
+): Promise<void> {
+  const res = await fetch(
+    `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(googleEventId)}`,
+    {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }
+  );
+  if (!res.ok && res.status !== 404 && res.status !== 410) {
+    throw new Error(`Não foi possível remover o evento do Google Agenda (${res.status}).`);
+  }
+}
+
 function incrementHour(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number);
-  const nextH = Math.min(23, (h || 9) + 1);
-  return `${String(nextH).padStart(2, '0')}:${String(m || 0).padStart(2, '0')}`;
+  const hour = Number.isFinite(h) ? h : 9;
+  const min = Number.isFinite(m) ? m : 0;
+  if (hour >= 23) return '23:59';
+  return `${String(hour + 1).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 }
 
 export function buildGoogleCalendarQuickAddUrl(dateKey: string, title = ''): string {

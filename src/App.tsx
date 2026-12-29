@@ -27,6 +27,7 @@ import {
   clearSavedGoogleToken,
   consumeWebHashPermanentAuth,
   createGoogleCalendarEvent,
+  deleteGoogleCalendarEvent,
   downloadPlannerFromGoogleDrive,
   fetchGoogleCalendarEvents,
   getDriveSyncMeta,
@@ -387,6 +388,13 @@ export default function App() {
     };
   }, [loaded]);
 
+  // Auto-hide the floating sync toast after 4s when the Settings modal is closed
+  useEffect(() => {
+    if (!syncMessage || calendarModalOpen) return;
+    const t = window.setTimeout(() => setSyncMessage(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [syncMessage, calendarModalOpen]);
+
   // Apply theme to document root
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', data.settings.theme);
@@ -712,17 +720,30 @@ export default function App() {
   };
 
   const handleAddEvent = async (ev: Omit<PlannerEvent, 'id' | 'source'>) => {
-    if (googleToken) {
+    let token = googleToken || (await refreshPermanentGoogleToken())?.accessToken || null;
+    if (token && token !== googleToken) setGoogleToken(token);
+
+    if (token) {
+      const calId = data.settings.googleCalendar.calendarId || 'primary';
       try {
-        const created = await createGoogleCalendarEvent(
-          googleToken,
-          ev,
-          data.settings.googleCalendar.calendarId || 'primary'
-        );
+        const created = await createGoogleCalendarEvent(token, ev, calId);
         setGoogleEvents((prev) => [...prev, created]);
+        setSyncMessage(`Compromisso "${ev.title}" salvo no Google Agenda ✓`);
         return;
       } catch {
-        // Fallback to local save if token expired
+        // Retry once after refreshing permanent token in case the 1h token just expired
+        const refreshed = await refreshPermanentGoogleToken();
+        if (refreshed?.accessToken) {
+          setGoogleToken(refreshed.accessToken);
+          try {
+            const created = await createGoogleCalendarEvent(refreshed.accessToken, ev, calId);
+            setGoogleEvents((prev) => [...prev, created]);
+            setSyncMessage(`Compromisso "${ev.title}" salvo no Google Agenda ✓`);
+            return;
+          } catch {
+            // fall through to local event (which still syncs via Google Drive)
+          }
+        }
       }
     }
     const localEv: PlannerEvent = {
@@ -731,6 +752,30 @@ export default function App() {
       source: 'local',
     };
     setData((prev) => ({ ...prev, events: [...prev.events, localEv] }));
+  };
+
+  const handleDeleteEvent = async (id: string) => {
+    const gEv = googleEvents.find((e) => e.id === id);
+    if (gEv?.googleId) {
+      setGoogleEvents((prev) => prev.filter((e) => e.id !== id));
+      const token = googleToken || (await refreshPermanentGoogleToken())?.accessToken || null;
+      if (token) {
+        try {
+          await deleteGoogleCalendarEvent(
+            token,
+            gEv.googleId,
+            data.settings.googleCalendar.calendarId || 'primary'
+          );
+        } catch {
+          // ignore if already removed
+        }
+      }
+      return;
+    }
+    setData((prev) => ({
+      ...prev,
+      events: prev.events.filter((e) => e.id !== id),
+    }));
   };
 
   const handleSelectDate = (dateKey: string, jumpToDaily = false) => {
@@ -842,12 +887,7 @@ export default function App() {
                 dayEvents={dayEvents}
                 onUpdateDaily={updateDaily}
                 onAddEvent={handleAddEvent}
-                onDeleteEvent={(id) =>
-                  setData((prev) => ({
-                    ...prev,
-                    events: prev.events.filter((e) => e.id !== id),
-                  }))
-                }
+                onDeleteEvent={handleDeleteEvent}
                 onToggleHourly={() =>
                   setData((prev) => ({
                     ...prev,
