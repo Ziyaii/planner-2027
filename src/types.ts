@@ -137,6 +137,8 @@ export interface BookItem {
   status: 'quero_ler' | 'lendo' | 'lido';
   rating: number;
   notes: string;
+  totalPages?: number;
+  currentPage?: number;
 }
 
 export interface TripItem {

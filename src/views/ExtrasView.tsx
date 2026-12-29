@@ -40,6 +40,7 @@ export const ExtrasView: React.FC<ExtrasViewProps> = ({
   // Book form & filter
   const [bookTitle, setBookTitle] = useState('');
   const [bookAuthor, setBookAuthor] = useState('');
+  const [bookTotalPages, setBookTotalPages] = useState('');
   const [bookFilter, setBookFilter] = useState<'todos' | BookItem['status']>('todos');
 
   // Notebook
@@ -385,17 +386,52 @@ export const ExtrasView: React.FC<ExtrasViewProps> = ({
     const addBook = (e: React.FormEvent) => {
       e.preventDefault();
       if (!bookTitle.trim()) return;
+      const parsedTotal = Math.max(0, parseInt(bookTotalPages, 10) || 0);
+      const initialStatus = bookFilter === 'todos' ? 'quero_ler' : bookFilter;
       const item: BookItem = {
         id: `bk-${Date.now()}`,
         title: bookTitle.trim(),
         author: bookAuthor.trim() || 'Autor(a)',
-        status: bookFilter === 'todos' ? 'quero_ler' : bookFilter,
+        status: initialStatus,
         rating: 0,
         notes: '',
+        totalPages: parsedTotal > 0 ? parsedTotal : undefined,
+        currentPage: initialStatus === 'lido' && parsedTotal > 0 ? parsedTotal : 0,
       };
       onUpdateData((prev) => ({ ...prev, books: [item, ...prev.books] }));
       setBookTitle('');
       setBookAuthor('');
+      setBookTotalPages('');
+    };
+
+    const updateBookProgress = (
+      bookId: string,
+      nextCurrentRaw: number,
+      nextTotalRaw: number
+    ) => {
+      onUpdateData((prev) => ({
+        ...prev,
+        books: prev.books.map((b) => {
+          if (b.id !== bookId) return b;
+          const total = Math.max(0, Math.floor(nextTotalRaw) || 0);
+          const cur = Math.max(0, Math.floor(nextCurrentRaw) || 0);
+          const clampedCur = total > 0 ? Math.min(cur, total) : cur;
+          let nextStatus = b.status;
+          if (total > 0 && clampedCur >= total) {
+            nextStatus = 'lido';
+          } else if (clampedCur > 0 && b.status === 'quero_ler') {
+            nextStatus = 'lendo';
+          } else if (total > 0 && clampedCur < total && b.status === 'lido') {
+            nextStatus = 'lendo';
+          }
+          return {
+            ...b,
+            totalPages: total > 0 ? total : undefined,
+            currentPage: clampedCur,
+            status: nextStatus,
+          };
+        }),
+      }));
     };
 
     return (
@@ -425,6 +461,16 @@ export const ExtrasView: React.FC<ExtrasViewProps> = ({
                 onChange={(e) => setBookAuthor(e.target.value)}
                 placeholder="Autor(a)"
                 className="px-3 py-2 rounded-xl text-sm focus:outline-none"
+                style={{ background: 'var(--bg-card-soft)', color: 'var(--text-primary)' }}
+              />
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                value={bookTotalPages}
+                onChange={(e) => setBookTotalPages(e.target.value)}
+                placeholder="Páginas"
+                className="w-24 px-3 py-2 rounded-xl text-sm focus:outline-none"
                 style={{ background: 'var(--bg-card-soft)', color: 'var(--text-primary)' }}
               />
               <button
@@ -487,14 +533,23 @@ export const ExtrasView: React.FC<ExtrasViewProps> = ({
                   <div className="flex items-center gap-1.5 shrink-0">
                     <select
                       value={bk.status}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const nextStatus = e.target.value as BookItem['status'];
                         onUpdateData((prev) => ({
                           ...prev,
-                          books: prev.books.map((b) =>
-                            b.id === bk.id ? { ...b, status: e.target.value as BookItem['status'] } : b
-                          ),
-                        }))
-                      }
+                          books: prev.books.map((b) => {
+                            if (b.id !== bk.id) return b;
+                            const total = b.totalPages || 0;
+                            const nextCur =
+                              nextStatus === 'lido' && total > 0
+                                ? total
+                                : nextStatus === 'quero_ler'
+                                ? 0
+                                : b.currentPage || 0;
+                            return { ...b, status: nextStatus, currentPage: nextCur };
+                          }),
+                        }));
+                      }}
                       className="text-xs px-2.5 py-1 rounded-full font-medium focus:outline-none cursor-pointer"
                       style={{ background: 'var(--blue-surface)', color: 'var(--blue-surface-text)' }}
                     >
@@ -519,6 +574,91 @@ export const ExtrasView: React.FC<ExtrasViewProps> = ({
                     </button>
                   </div>
                 </div>
+                {/* Reading Progress Tracker (Pages + Percentage + Progress Bar) */}
+                {(() => {
+                  const total = bk.totalPages || 0;
+                  const current = Math.min(bk.currentPage || 0, total > 0 ? total : bk.currentPage || 0);
+                  const pct = total > 0 ? Math.min(100, Math.round((current / total) * 100)) : 0;
+                  const remaining = total > 0 ? Math.max(0, total - current) : 0;
+                  return (
+                    <div
+                      className="p-3 rounded-2xl space-y-2 border"
+                      style={{ background: 'var(--bg-card-soft)', borderColor: 'var(--border-subtle)' }}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold" style={{ color: 'var(--accent)' }}>
+                          {total > 0 ? `Progresso: ${pct}%` : 'Progresso de leitura'}
+                        </span>
+                        <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                          {total > 0
+                            ? remaining === 0
+                              ? 'Concluído!'
+                              : `Faltam ${remaining} ${remaining === 1 ? 'pág.' : 'págs.'}`
+                            : 'Informe o total de páginas'}
+                        </span>
+                      </div>
+
+                      {total > 0 && (
+                        <div
+                          className="w-full h-2 rounded-full overflow-hidden"
+                          style={{ background: 'var(--bg-card)' }}
+                        >
+                          <div
+                            className="h-full rounded-full transition-all duration-300"
+                            style={{
+                              width: `${pct}%`,
+                              background: 'var(--accent)',
+                            }}
+                          />
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <label className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                          <span>Pág. atual:</span>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            max={total > 0 ? total : undefined}
+                            value={current === 0 && !bk.currentPage ? '' : current}
+                            placeholder="0"
+                            onChange={(e) =>
+                              updateBookProgress(
+                                bk.id,
+                                e.target.value === '' ? 0 : parseInt(e.target.value, 10) || 0,
+                                total
+                              )
+                            }
+                            className="w-16 px-2 py-1 rounded-lg text-xs font-semibold text-center focus:outline-none"
+                            style={{ background: 'var(--bg-card)', color: 'var(--accent)' }}
+                          />
+                        </label>
+                        <span className="text-xs opacity-50">/</span>
+                        <label className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                          <span>Total:</span>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={1}
+                            value={total === 0 ? '' : total}
+                            placeholder="Ex: 320"
+                            onChange={(e) =>
+                              updateBookProgress(
+                                bk.id,
+                                current,
+                                e.target.value === '' ? 0 : parseInt(e.target.value, 10) || 0
+                              )
+                            }
+                            className="w-20 px-2 py-1 rounded-lg text-xs font-semibold text-center focus:outline-none"
+                            style={{ background: 'var(--bg-card)', color: 'var(--text-primary)' }}
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 <div className="flex items-center gap-1">
                   {[1, 2, 3, 4, 5].map((s) => (
                     <button
