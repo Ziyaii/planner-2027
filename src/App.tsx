@@ -28,8 +28,10 @@ import {
   createGoogleCalendarEvent,
   downloadPlannerFromGoogleDrive,
   fetchGoogleCalendarEvents,
+  getDriveSyncMeta,
   loadSavedGoogleToken,
   requestGoogleAccessToken,
+  trySilentWebGoogleToken,
   uploadPlannerToGoogleDrive,
 } from './utils/googleCalendar';
 import { getWeekKey } from './utils/dates';
@@ -88,6 +90,10 @@ export default function App() {
   const suppressCloudUploadRef = useRef(false);
   const skipNextSaveRef = useRef(true);
   const dirtyRef = useRef(false);
+  const isCloudUploadingRef = useRef(false);
+  const hasPendingCloudUploadRef = useRef(false);
+  const lastKnownRemoteModRef = useRef<string | null>(null);
+  const silentReconnectTriedRef = useRef(false);
   const latestDataRef = useRef<PlannerData>(data);
   const lastLocalModifiedMsRef = useRef<number>(0);
   const mainRef = useRef<HTMLElement | null>(null);
@@ -188,18 +194,130 @@ export default function App() {
     dirtyRef.current = false;
 
     if (googleToken && !suppressCloudUploadRef.current) {
+      hasPendingCloudUploadRef.current = true;
       if (cloudTimerRef.current) window.clearTimeout(cloudTimerRef.current);
       cloudTimerRef.current = window.setTimeout(async () => {
+        if (isCloudUploadingRef.current) return;
+        isCloudUploadingRef.current = true;
         try {
-          const json = await exportAllBackup(latestDataRef.current);
-          await uploadPlannerToGoogleDrive(googleToken, json);
+          const uploadTimeIso = new Date().toISOString();
+          const snapshotToUpload: PlannerData = {
+            ...latestDataRef.current,
+            settings: {
+              ...latestDataRef.current.settings,
+              googleCalendar: {
+                ...latestDataRef.current.settings.googleCalendar,
+                lastSyncedAt: uploadTimeIso,
+              },
+            },
+          };
+          const json = await exportAllBackup(snapshotToUpload);
+          const res = await uploadPlannerToGoogleDrive(googleToken, json);
+          if (res.modifiedTime) {
+            lastKnownRemoteModRef.current = res.modifiedTime;
+          }
+          latestDataRef.current = snapshotToUpload;
+          savePlannerData(snapshotToUpload, { force: true });
+          hasPendingCloudUploadRef.current = false;
         } catch {
           // silent background sync retry next edit
+        } finally {
+          isCloudUploadingRef.current = false;
         }
-      }, 2800);
+      }, 1200);
     }
     suppressCloudUploadRef.current = false;
   }, [data, loaded, googleToken]);
+
+  // Automatic silent reconnect on Web if previously signed in (so notebook pulls phone/tablet edits automatically)
+  useEffect(() => {
+    if (!loaded || googleToken || silentReconnectTriedRef.current) return;
+    if (!data.settings.googleCalendar.connectedEmail || !data.settings.googleCalendar.clientId.trim()) return;
+    silentReconnectTriedRef.current = true;
+    trySilentWebGoogleToken(data.settings.googleCalendar.clientId).then((tok) => {
+      if (tok) setGoogleToken(tok);
+    });
+  }, [loaded, googleToken, data.settings.googleCalendar.connectedEmail, data.settings.googleCalendar.clientId]);
+
+  // Live automatic two-way sync: whenever connected, automatically fetch Google Calendar events + pull newer Drive updates on open, focus/resume, and every 25s
+  useEffect(() => {
+    if (!loaded || !googleToken) return;
+    let cancelled = false;
+
+    const runLivePull = async () => {
+      if (cancelled || document.visibilityState === 'hidden') return;
+      try {
+        const cur = latestDataRef.current;
+        const fetched = await fetchGoogleCalendarEvents(
+          googleToken,
+          cur.settings.year,
+          cur.settings.googleCalendar.calendarId || 'primary'
+        );
+        if (!cancelled) setGoogleEvents(fetched);
+
+        if (isCloudUploadingRef.current || hasPendingCloudUploadRef.current) return;
+
+        const meta = await getDriveSyncMeta(googleToken);
+        if (!meta?.modifiedTime || cancelled) return;
+        if (meta.modifiedTime === lastKnownRemoteModRef.current) return;
+
+        const remoteMs = Date.parse(meta.modifiedTime) || 0;
+        const localSyncMs = cur.settings.googleCalendar.lastSyncedAt
+          ? Date.parse(cur.settings.googleCalendar.lastSyncedAt) || 0
+          : 0;
+        const localModMs = Math.max(
+          lastLocalModifiedMsRef.current,
+          cur.settings.lastLocalModifiedAt ? Date.parse(cur.settings.lastLocalModifiedAt) || 0 : 0
+        );
+
+        // Only auto-pull if Drive is genuinely newer than our local edits
+        if (remoteMs > Math.max(localSyncMs, localModMs) + 1500) {
+          const remote = await downloadPlannerFromGoogleDrive(googleToken);
+          if (!remote || cancelled || isCloudUploadingRef.current || hasPendingCloudUploadRef.current) return;
+          const restored = await importAllBackup(remote.json);
+          const nowIso = new Date().toISOString();
+          restored.settings.googleCalendar.clientId = cur.settings.googleCalendar.clientId;
+          restored.settings.googleCalendar.connectedEmail =
+            cur.settings.googleCalendar.connectedEmail || restored.settings.googleCalendar.connectedEmail;
+          restored.settings.googleCalendar.lastSyncedAt = nowIso;
+          restored.settings.lastLocalModifiedAt = nowIso;
+          lastKnownRemoteModRef.current = remote.modifiedTime || meta.modifiedTime;
+          lastLocalModifiedMsRef.current = Date.now();
+          latestDataRef.current = restored;
+          skipNextSaveRef.current = true;
+          suppressCloudUploadRef.current = true;
+          await savePlannerData(restored, { force: true });
+          setData(restored);
+          const freshInk = await loadPageInk(pageKey);
+          if (!cancelled) setPageStrokes(freshInk);
+        } else {
+          lastKnownRemoteModRef.current = meta.modifiedTime;
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '';
+        if (msg.includes('401')) {
+          clearSavedGoogleToken();
+          if (!cancelled) setGoogleToken(null);
+        }
+      }
+    };
+
+    runLivePull();
+    const intervalId = window.setInterval(runLivePull, 25_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') runLivePull();
+    };
+    const onFocus = () => runLivePull();
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onFocus);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [loaded, googleToken, pageKey]);
 
   // Only flush if THIS tab actually has an unsaved local edit pending (never let an idle old tab overwrite newer data!)
   useEffect(() => {
@@ -244,13 +362,34 @@ export default function App() {
     };
   }, [pageKey]);
 
+  const scheduleInkCloudUpload = useCallback(() => {
+    if (!googleToken) return;
+    hasPendingCloudUploadRef.current = true;
+    if (cloudTimerRef.current) window.clearTimeout(cloudTimerRef.current);
+    cloudTimerRef.current = window.setTimeout(async () => {
+      if (isCloudUploadingRef.current) return;
+      isCloudUploadingRef.current = true;
+      try {
+        const json = await exportAllBackup(latestDataRef.current);
+        const res = await uploadPlannerToGoogleDrive(googleToken, json);
+        if (res.modifiedTime) lastKnownRemoteModRef.current = res.modifiedTime;
+        hasPendingCloudUploadRef.current = false;
+      } catch {
+        // silent retry
+      } finally {
+        isCloudUploadingRef.current = false;
+      }
+    }, 1500);
+  }, [googleToken]);
+
   const handleChangeStrokes = useCallback(
     (next: InkStroke[]) => {
       setPageStrokes(next);
       setRedoStack([]);
       savePageInk(pageKey, next);
+      scheduleInkCloudUpload();
     },
-    [pageKey]
+    [pageKey, scheduleInkCloudUpload]
   );
 
   const handleUndo = () => {

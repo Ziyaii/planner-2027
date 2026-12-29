@@ -276,6 +276,53 @@ export async function requestGoogleAccessToken(
   return { accessToken, email };
 }
 
+export async function trySilentWebGoogleToken(
+  clientId: string
+): Promise<string | null> {
+  if (Capacitor.isNativePlatform() || !clientId.trim()) return null;
+  try {
+    await loadGoogleIdentityScript();
+    if (!window.google?.accounts?.oauth2) return null;
+    const tokenRes = await new Promise<{ accessToken: string; expiresIn: number } | null>(
+      (resolve) => {
+        let settled = false;
+        const timer = window.setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            resolve(null);
+          }
+        }, 5000);
+        const tokenClient = window.google!.accounts.oauth2.initTokenClient({
+          client_id: clientId.trim(),
+          scope: CALENDAR_SCOPE,
+          callback: (resp) => {
+            if (settled) return;
+            settled = true;
+            window.clearTimeout(timer);
+            if (resp.access_token && !resp.error) {
+              resolve({ accessToken: resp.access_token, expiresIn: resp.expires_in || 3500 });
+            } else {
+              resolve(null);
+            }
+          },
+          error_callback: () => {
+            if (settled) return;
+            settled = true;
+            window.clearTimeout(timer);
+            resolve(null);
+          },
+        });
+        tokenClient.requestAccessToken({ prompt: '' });
+      }
+    );
+    if (!tokenRes) return null;
+    saveGoogleToken(tokenRes.accessToken, tokenRes.expiresIn);
+    return tokenRes.accessToken;
+  } catch {
+    return null;
+  }
+}
+
 interface GoogleEventRaw {
   id: string;
   summary?: string;
@@ -446,14 +493,20 @@ async function findDriveSyncFile(
   return data.files?.[0] || null;
 }
 
+export async function getDriveSyncMeta(
+  accessToken: string
+): Promise<{ id: string; modifiedTime?: string } | null> {
+  return findDriveSyncFile(accessToken);
+}
+
 export async function uploadPlannerToGoogleDrive(
   accessToken: string,
   jsonContent: string
-): Promise<{ updatedAt: string }> {
+): Promise<{ updatedAt: string; modifiedTime?: string }> {
   const existing = await findDriveSyncFile(accessToken);
   if (existing) {
     const res = await fetch(
-      `https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=media`,
+      `https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=media&fields=id,modifiedTime`,
       {
         method: 'PATCH',
         headers: {
@@ -464,7 +517,8 @@ export async function uploadPlannerToGoogleDrive(
       }
     );
     if (!res.ok) throw new Error(`Falha ao salvar no Google Drive (${res.status}).`);
-    return { updatedAt: new Date().toISOString() };
+    const meta = (await res.json().catch(() => ({}))) as { modifiedTime?: string };
+    return { updatedAt: new Date().toISOString(), modifiedTime: meta.modifiedTime };
   }
 
   const boundary = 'planner2027syncboundary';
@@ -483,7 +537,7 @@ export async function uploadPlannerToGoogleDrive(
     `--${boundary}--`;
 
   const res = await fetch(
-    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
+    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime',
     {
       method: 'POST',
       headers: {
@@ -494,7 +548,8 @@ export async function uploadPlannerToGoogleDrive(
     }
   );
   if (!res.ok) throw new Error(`Falha ao criar arquivo no Google Drive (${res.status}).`);
-  return { updatedAt: new Date().toISOString() };
+  const meta = (await res.json().catch(() => ({}))) as { modifiedTime?: string };
+  return { updatedAt: new Date().toISOString(), modifiedTime: meta.modifiedTime };
 }
 
 export async function downloadPlannerFromGoogleDrive(
