@@ -25,13 +25,15 @@ import {
 } from './utils/storage';
 import {
   clearSavedGoogleToken,
+  consumeWebHashPermanentAuth,
   createGoogleCalendarEvent,
   downloadPlannerFromGoogleDrive,
   fetchGoogleCalendarEvents,
   getDriveSyncMeta,
+  loadPermanentDeviceToken,
   loadSavedGoogleToken,
+  refreshPermanentGoogleToken,
   requestGoogleAccessToken,
-  trySilentWebGoogleToken,
   uploadPlannerToGoogleDrive,
 } from './utils/googleCalendar';
 import { getWeekKey } from './utils/dates';
@@ -71,8 +73,12 @@ export default function App() {
     };
   }, []);
 
-  // Google Calendar session token (restored if still valid for this hour)
-  const [googleToken, setGoogleToken] = useState<string | null>(() => loadSavedGoogleToken());
+  // Google Calendar session token (restored from redirect hash or active 1h cache)
+  const [googleToken, setGoogleToken] = useState<string | null>(() => {
+    const fromHash = consumeWebHashPermanentAuth();
+    if (fromHash?.accessToken) return fromHash.accessToken;
+    return loadSavedGoogleToken();
+  });
   const [googleEvents, setGoogleEvents] = useState<PlannerEvent[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
@@ -93,7 +99,6 @@ export default function App() {
   const isCloudUploadingRef = useRef(false);
   const hasPendingCloudUploadRef = useRef(false);
   const lastKnownRemoteModRef = useRef<string | null>(null);
-  const silentReconnectTriedRef = useRef(false);
   const latestDataRef = useRef<PlannerData>(data);
   const lastLocalModifiedMsRef = useRef<number>(0);
   const mainRef = useRef<HTMLElement | null>(null);
@@ -229,15 +234,47 @@ export default function App() {
     suppressCloudUploadRef.current = false;
   }, [data, loaded, googleToken]);
 
-  // Automatic silent reconnect on Web if previously signed in (so notebook pulls phone/tablet edits automatically)
+  // Permanent auto-refresh: whenever this device has a permanent deviceToken (notebook, S23 FE, Tab S9 FE),
+  // automatically mint a fresh Google access token on open and every 45 minutes — zero re-login ever!
   useEffect(() => {
-    if (!loaded || googleToken || silentReconnectTriedRef.current) return;
-    if (!data.settings.googleCalendar.connectedEmail || !data.settings.googleCalendar.clientId.trim()) return;
-    silentReconnectTriedRef.current = true;
-    trySilentWebGoogleToken(data.settings.googleCalendar.clientId).then((tok) => {
-      if (tok) setGoogleToken(tok);
-    });
-  }, [loaded, googleToken, data.settings.googleCalendar.connectedEmail, data.settings.googleCalendar.clientId]);
+    if (!loaded) return;
+    if (!loadPermanentDeviceToken()) return;
+
+    let cancelled = false;
+    const ensureFreshToken = async () => {
+      if (cancelled) return;
+      const existing = loadSavedGoogleToken();
+      if (existing) {
+        if (!googleToken) setGoogleToken(existing);
+        return;
+      }
+      const refreshed = await refreshPermanentGoogleToken();
+      if (refreshed?.accessToken && !cancelled) {
+        setGoogleToken(refreshed.accessToken);
+        if (refreshed.email && !latestDataRef.current.settings.googleCalendar.connectedEmail) {
+          setData((prev) => ({
+            ...prev,
+            settings: {
+              ...prev.settings,
+              googleCalendar: { ...prev.settings.googleCalendar, connectedEmail: refreshed.email },
+            },
+          }));
+        }
+      }
+    };
+
+    ensureFreshToken();
+    const refreshTimer = window.setInterval(ensureFreshToken, 45 * 60 * 1000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') ensureFreshToken();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(refreshTimer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [loaded, googleToken]);
 
   // Live automatic two-way sync: whenever connected, automatically fetch Google Calendar events + pull newer Drive updates on open, focus/resume, and every 25s
   useEffect(() => {
@@ -297,7 +334,12 @@ export default function App() {
         const msg = err instanceof Error ? err.message : '';
         if (msg.includes('401')) {
           clearSavedGoogleToken();
-          if (!cancelled) setGoogleToken(null);
+          const refreshed = await refreshPermanentGoogleToken();
+          if (refreshed?.accessToken && !cancelled) {
+            setGoogleToken(refreshed.accessToken);
+          } else if (!cancelled) {
+            setGoogleToken(null);
+          }
         }
       }
     };
@@ -539,12 +581,12 @@ export default function App() {
     setIsSyncing(true);
     setSyncMessage(null);
     try {
-      let token = googleToken;
+      let token = googleToken || (await refreshPermanentGoogleToken())?.accessToken || null;
       if (!token) {
         const res = await requestGoogleAccessToken(data.settings.googleCalendar.clientId);
         token = res.accessToken;
-        setGoogleToken(token);
       }
+      setGoogleToken(token);
       const nowIso = new Date().toISOString();
       const nextData: PlannerData = {
         ...data,
@@ -571,12 +613,12 @@ export default function App() {
     setIsSyncing(true);
     setSyncMessage(null);
     try {
-      let token = googleToken;
+      let token = googleToken || (await refreshPermanentGoogleToken())?.accessToken || null;
       if (!token) {
         const res = await requestGoogleAccessToken(data.settings.googleCalendar.clientId);
         token = res.accessToken;
-        setGoogleToken(token);
       }
+      setGoogleToken(token);
       const remote = await downloadPlannerFromGoogleDrive(token);
       if (!remote) {
         setSyncMessage('Ainda não existe um backup salvo no seu Google Drive. Envie primeiro do outro aparelho!');

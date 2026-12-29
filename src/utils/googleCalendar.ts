@@ -25,12 +25,102 @@ declare global {
 }
 
 const GIS_SCRIPT_URL = 'https://accounts.google.com/gsi/client';
-const NATIVE_REDIRECT_URI = 'https://ziyaii.github.io/planner-2027/oauth-callback.html';
+const AUTH_WORKER_URL = 'https://planner-2027-auth.blahziyai.workers.dev';
 const TOKEN_STORAGE_KEY = 'planner_2027_google_token_v1';
+const DEVICE_TOKEN_STORAGE_KEY = 'planner_2027_permanent_device_token_v1';
 const CALENDAR_SCOPE =
   'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/userinfo.email';
 
 let gisLoaded = false;
+
+export function savePermanentDeviceToken(deviceToken: string, email?: string): void {
+  if (!deviceToken) return;
+  try {
+    localStorage.setItem(
+      DEVICE_TOKEN_STORAGE_KEY,
+      JSON.stringify({ deviceToken, email: email || '', savedAt: new Date().toISOString() })
+    );
+  } catch {
+    // ignore
+  }
+}
+
+export function loadPermanentDeviceToken(): { deviceToken: string; email?: string } | null {
+  try {
+    const raw = localStorage.getItem(DEVICE_TOKEN_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { deviceToken?: string; email?: string };
+    return parsed.deviceToken ? { deviceToken: parsed.deviceToken, email: parsed.email } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPermanentDeviceToken(): void {
+  try {
+    localStorage.removeItem(DEVICE_TOKEN_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function consumeWebHashPermanentAuth(): {
+  accessToken: string;
+  email?: string;
+  deviceToken?: string;
+} | null {
+  if (typeof window === 'undefined' || !window.location.hash) return null;
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const accessToken = params.get('planner_access_token');
+  if (!accessToken) return null;
+  const expiresIn = Number(params.get('planner_expires_in') || '3500');
+  const deviceToken = params.get('planner_device_token') || '';
+  const email = params.get('planner_email') || undefined;
+  saveGoogleToken(accessToken, expiresIn);
+  if (deviceToken) savePermanentDeviceToken(deviceToken, email);
+  try {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  } catch {
+    // ignore
+  }
+  return { accessToken, email, deviceToken: deviceToken || undefined };
+}
+
+export async function refreshPermanentGoogleToken(): Promise<{
+  accessToken: string;
+  email?: string;
+} | null> {
+  const saved = loadPermanentDeviceToken();
+  if (!saved?.deviceToken) return null;
+  try {
+    const res = await fetch(`${AUTH_WORKER_URL}/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceToken: saved.deviceToken }),
+    });
+    if (res.status === 401) {
+      // User revoked app access in Google Account settings
+      clearPermanentDeviceToken();
+      clearSavedGoogleToken();
+      return null;
+    }
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      accessToken?: string;
+      expiresIn?: number;
+      email?: string;
+      deviceToken?: string;
+    };
+    if (!json.accessToken) return null;
+    saveGoogleToken(json.accessToken, json.expiresIn || 3500);
+    if (json.deviceToken) {
+      savePermanentDeviceToken(json.deviceToken, json.email || saved.email);
+    }
+    return { accessToken: json.accessToken, email: json.email || saved.email };
+  } catch {
+    return null;
+  }
+}
 
 export function saveGoogleToken(accessToken: string, expiresInSec = 3500): void {
   try {
@@ -64,7 +154,13 @@ export function clearSavedGoogleToken(): void {
   }
 }
 
-function parseOAuthCallbackUrl(url: string): { accessToken?: string; expiresIn?: number; error?: string } {
+function parseOAuthCallbackUrl(url: string): {
+  accessToken?: string;
+  expiresIn?: number;
+  deviceToken?: string;
+  email?: string;
+  error?: string;
+} {
   const hashIdx = url.indexOf('#');
   const queryIdx = url.indexOf('?');
   const hashStr = hashIdx >= 0 ? url.slice(hashIdx + 1) : '';
@@ -77,7 +173,9 @@ function parseOAuthCallbackUrl(url: string): { accessToken?: string; expiresIn?:
   const accessToken = hashParams.get('access_token') || queryParams.get('access_token') || undefined;
   const expiresInRaw = hashParams.get('expires_in') || queryParams.get('expires_in');
   const expiresIn = expiresInRaw ? Number(expiresInRaw) : undefined;
-  return { accessToken, expiresIn, error };
+  const deviceToken = hashParams.get('device_token') || queryParams.get('device_token') || undefined;
+  const email = hashParams.get('email') || queryParams.get('email') || undefined;
+  return { accessToken, expiresIn, deviceToken, email, error };
 }
 
 export function loadGoogleIdentityScript(): Promise<void> {
@@ -112,20 +210,15 @@ export function loadGoogleIdentityScript(): Promise<void> {
   });
 }
 
-async function requestNativeAndroidGoogleToken(
-  clientId: string
-): Promise<{ accessToken: string; expiresIn: number }> {
-  const params = new URLSearchParams({
-    client_id: clientId.trim(),
-    redirect_uri: NATIVE_REDIRECT_URI,
-    response_type: 'token',
-    scope: CALENDAR_SCOPE,
-    include_granted_scopes: 'true',
-    prompt: 'select_account',
-  });
-  const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+async function requestNativeAndroidGoogleToken(): Promise<{
+  accessToken: string;
+  expiresIn: number;
+  deviceToken?: string;
+  email?: string;
+}> {
+  const authUrl = `${AUTH_WORKER_URL}/login?platform=android`;
 
-  return new Promise<{ accessToken: string; expiresIn: number }>((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     let settled = false;
     let returnCancelTimer: number | null = null;
 
@@ -142,7 +235,12 @@ async function requestNativeAndroidGoogleToken(
       if (parsed.accessToken) {
         settled = true;
         cleanup();
-        resolve({ accessToken: parsed.accessToken, expiresIn: parsed.expiresIn || 3500 });
+        resolve({
+          accessToken: parsed.accessToken,
+          expiresIn: parsed.expiresIn || 3500,
+          deviceToken: parsed.deviceToken,
+          email: parsed.email,
+        });
       } else if (parsed.error) {
         settled = true;
         cleanup();
@@ -159,7 +257,6 @@ async function requestNativeAndroidGoogleToken(
 
     const onVisibility = () => {
       if (document.visibilityState === 'visible' && !settled) {
-        // Check if native Android queued an OAuth redirect URL while switching back
         const queued =
           window.__pendingPlannerOAuthUrl ||
           (window.PlannerAuth?.consumePendingOAuthUrl ? window.PlannerAuth.consumePendingOAuthUrl() : '');
@@ -168,7 +265,6 @@ async function requestNativeAndroidGoogleToken(
           finishFromUrl(queued);
           return;
         }
-        // If user came back to the app without completing login, stop the spinner cleanly after 2.5s
         if (returnCancelTimer) window.clearTimeout(returnCancelTimer);
         returnCancelTimer = window.setTimeout(() => {
           if (!settled) {
@@ -187,12 +283,75 @@ async function requestNativeAndroidGoogleToken(
     };
     document.addEventListener('visibilitychange', onVisibility);
 
-    // Launch real system Chrome / Samsung Internet browser (never embedded WebView!)
     if (window.PlannerAuth?.openAuthUrl) {
       window.PlannerAuth.openAuthUrl(authUrl);
     } else {
       window.open(authUrl, '_system');
     }
+  });
+}
+
+async function requestWebPermanentGoogleToken(): Promise<{
+  accessToken: string;
+  expiresIn: number;
+  deviceToken?: string;
+  email?: string;
+}> {
+  const authUrl = `${AUTH_WORKER_URL}/login?platform=web`;
+  const popup = window.open(authUrl, 'planner2027_google_auth', 'width=520,height=660');
+  if (!popup) {
+    // Popup blocked — redirect cleanly in same tab (returns via URL hash automatically!)
+    window.location.href = authUrl;
+    return new Promise(() => {});
+  }
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const cleanup = () => {
+      window.removeEventListener('message', onMsg);
+      window.clearInterval(closedCheck);
+      window.clearTimeout(timer);
+    };
+    const onMsg = (e: MessageEvent) => {
+      if (e.origin !== AUTH_WORKER_URL) return;
+      const d = e.data as {
+        type?: string;
+        accessToken?: string;
+        expiresIn?: number;
+        deviceToken?: string;
+        email?: string;
+        error?: string;
+      };
+      if (d?.type === 'planner-oauth-permanent' && d.accessToken) {
+        settled = true;
+        cleanup();
+        resolve({
+          accessToken: d.accessToken,
+          expiresIn: d.expiresIn || 3500,
+          deviceToken: d.deviceToken,
+          email: d.email,
+        });
+      } else if (d?.type === 'planner-oauth-error') {
+        settled = true;
+        cleanup();
+        reject(new Error(d.error || 'Autorização cancelada.'));
+      }
+    };
+    const closedCheck = window.setInterval(() => {
+      if (popup.closed && !settled) {
+        settled = true;
+        cleanup();
+        reject(new Error('Janela de login fechada antes de concluir.'));
+      }
+    }, 600);
+    const timer = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        cleanup();
+        reject(new Error('Tempo esgotado na janela do Google. Tente novamente.'));
+      }
+    }, 120_000);
+    window.addEventListener('message', onMsg);
   });
 }
 
@@ -205,72 +364,40 @@ export async function requestGoogleAccessToken(
 
   let accessToken: string;
   let expiresIn = 3500;
+  let deviceToken: string | undefined;
+  let email: string | undefined;
 
   if (Capacitor.isNativePlatform()) {
-    const res = await requestNativeAndroidGoogleToken(clientId);
+    const res = await requestNativeAndroidGoogleToken();
     accessToken = res.accessToken;
     expiresIn = res.expiresIn;
+    deviceToken = res.deviceToken;
+    email = res.email;
   } else {
-    await loadGoogleIdentityScript();
-    if (!window.google?.accounts?.oauth2) {
-      throw new Error('Serviço Google Identity indisponível no momento.');
-    }
-
-    const tokenRes = await new Promise<{ accessToken: string; expiresIn: number }>((resolve, reject) => {
-      let settled = false;
-      const timer = window.setTimeout(() => {
-        if (!settled) {
-          settled = true;
-          reject(new Error('Tempo esgotado na janela do Google. Tente novamente.'));
-        }
-      }, 90_000);
-
-      const tokenClient = window.google!.accounts.oauth2.initTokenClient({
-        client_id: clientId.trim(),
-        scope: CALENDAR_SCOPE,
-        callback: (resp) => {
-          if (settled) return;
-          settled = true;
-          window.clearTimeout(timer);
-          if (resp.error || !resp.access_token) {
-            reject(new Error(resp.error || 'Autorização cancelada.'));
-          } else {
-            resolve({ accessToken: resp.access_token, expiresIn: resp.expires_in || 3500 });
-          }
-        },
-        error_callback: (err) => {
-          if (settled) return;
-          settled = true;
-          window.clearTimeout(timer);
-          if (err?.type === 'popup_closed') {
-            reject(new Error('Janela de login fechada antes de concluir.'));
-          } else if (err?.type === 'popup_failed_to_open') {
-            reject(new Error('O navegador bloqueou a janela do Google. Permita pop-ups e tente novamente.'));
-          } else {
-            reject(new Error(err?.message || 'Não foi possível abrir o login do Google.'));
-          }
-        },
-      });
-      tokenClient.requestAccessToken({ prompt: 'select_account' });
-    });
-
-    accessToken = tokenRes.accessToken;
-    expiresIn = tokenRes.expiresIn;
+    const res = await requestWebPermanentGoogleToken();
+    accessToken = res.accessToken;
+    expiresIn = res.expiresIn;
+    deviceToken = res.deviceToken;
+    email = res.email;
   }
 
   saveGoogleToken(accessToken, expiresIn);
+  if (deviceToken) {
+    savePermanentDeviceToken(deviceToken, email);
+  }
 
-  let email: string | undefined;
-  try {
-    const userRes = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
-    if (userRes.ok) {
-      const u = (await userRes.json()) as { email?: string };
-      email = u.email;
+  if (!email) {
+    try {
+      const userRes = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (userRes.ok) {
+        const u = (await userRes.json()) as { email?: string };
+        email = u.email;
+      }
+    } catch {
+      // optional
     }
-  } catch {
-    // optional
   }
 
   return { accessToken, email };

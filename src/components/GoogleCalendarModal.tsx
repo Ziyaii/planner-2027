@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Calendar, Cloud, CloudDownload, CloudUpload, Download, RefreshCw, Upload, X } from 'lucide-react';
 import type { GoogleCalendarSettings, PlannerData } from '../types';
 import { exportAllBackup, importAllBackup, listLocalSnapshots } from '../utils/storage';
+import { loadPermanentDeviceToken } from '../utils/googleCalendar';
 
 interface GoogleCalendarModalProps {
   open: boolean;
@@ -94,7 +95,14 @@ export const GoogleCalendarModal: React.FC<GoogleCalendarModalProps> = ({
               <h3 className="text-xs uppercase tracking-[0.16em] font-semibold" style={{ color: 'var(--accent)' }}>
                 Conta Google (Agenda + Drive Nuvem)
               </h3>
-              {isConnectedSession ? (
+              {loadPermanentDeviceToken() ? (
+                <span
+                  className="text-[11px] px-2.5 py-0.5 rounded-full font-semibold"
+                  style={{ background: 'var(--accent)', color: 'var(--accent-text)' }}
+                >
+                  Conexão permanente ✓ {settings.connectedEmail ? `• ${settings.connectedEmail}` : ''}
+                </span>
+              ) : isConnectedSession ? (
                 <span
                   className="text-[11px] px-2.5 py-0.5 rounded-full font-semibold"
                   style={{ background: 'var(--accent)', color: 'var(--accent-text)' }}
@@ -106,7 +114,7 @@ export const GoogleCalendarModal: React.FC<GoogleCalendarModalProps> = ({
                   className="text-[11px] px-2.5 py-0.5 rounded-full font-medium"
                   style={{ background: 'var(--bg-card-soft)', color: 'var(--text-muted)' }}
                 >
-                  Sessão expirada • toque em Conectar
+                  Toque em Conectar para ativar sync permanente
                 </span>
               ) : null}
             </div>
