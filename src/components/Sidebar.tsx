@@ -50,7 +50,7 @@ interface SidebarProps {
 }
 
 const THEME_OPTIONS: { id: ThemeId; label: string; dot: string; ring: string }[] = [
-  { id: 'bordo-claro', label: 'Papel & Bordô', dot: '#f7f5f0', ring: '#27070d' },
+  { id: 'rosa-noite', label: 'Rosa Noite', dot: '#f29bc0', ring: '#f8e8f0' },
   { id: 'azul-editorial', label: 'Azul & Bordô', dot: '#b9cad8', ring: '#27070d' },
   { id: 'bordo-noite', label: 'Bordô Noite', dot: '#27070d', ring: '#b9cad8' },
 ];
@@ -499,7 +499,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <Settings className="w-4 h-4" />
               {googleConnected && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#b9cad8] ring-2 ring-[#27070d]" />
+                <span
+                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full"
+                  style={{ background: 'var(--accent)', boxShadow: '0 0 0 2px var(--bg-rail)' }}
+                />
               )}
             </button>
           </div>
@@ -632,7 +635,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               >
                 <Settings className="w-[17px] h-[17px]" />
                 {googleConnected && (
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#b9cad8] ring-2 ring-[#27070d]" />
+                  <span
+                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full"
+                  style={{ background: 'var(--accent)', boxShadow: '0 0 0 2px var(--bg-rail)' }}
+                />
                 )}
               </button>
             </div>

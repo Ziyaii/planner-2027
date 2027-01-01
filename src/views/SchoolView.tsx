@@ -794,7 +794,11 @@ export const SchoolView: React.FC<SchoolViewProps> = ({ data, onUpdateSubjects }
                                   style={{
                                     background: 'var(--bg-card)',
                                     color: 'var(--text-primary)',
-                                    colorScheme: data.settings.theme === 'bordo-noite' ? 'dark' : 'light',
+                                    colorScheme:
+                                      data.settings.theme === 'bordo-noite' ||
+                                      data.settings.theme === 'rosa-noite'
+                                        ? 'dark'
+                                        : 'light',
                                   }}
                                 />
                                 <button

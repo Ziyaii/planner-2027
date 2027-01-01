@@ -1,4 +1,4 @@
-import type { InkStroke, PlannerData } from '../types';
+import type { InkStroke, PlannerData, ThemeId } from '../types';
 
 const DB_NAME = 'planner_digital_2027_db';
 const DB_VERSION = 2;
@@ -185,6 +185,14 @@ export function normalizeLoadedData(saved: PlannerData, initial: PlannerData): P
       }))
     : initial.schoolSubjects;
 
+  const rawTheme = saved.settings?.theme as string | undefined;
+  const safeTheme: ThemeId =
+    rawTheme === 'bordo-claro'
+      ? 'rosa-noite'
+      : rawTheme === 'rosa-noite' || rawTheme === 'azul-editorial' || rawTheme === 'bordo-noite'
+      ? rawTheme
+      : initial.settings.theme;
+
   return {
     ...initial,
     ...saved,
@@ -192,6 +200,7 @@ export function normalizeLoadedData(saved: PlannerData, initial: PlannerData): P
     settings: {
       ...initial.settings,
       ...saved.settings,
+      theme: safeTheme,
       handwriting: hw,
       googleCalendar: {
         ...initial.settings.googleCalendar,

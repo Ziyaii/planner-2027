@@ -1,4 +1,4 @@
-export type ThemeId = 'bordo-claro' | 'azul-editorial' | 'bordo-noite';
+export type ThemeId = 'rosa-noite' | 'azul-editorial' | 'bordo-noite';
 
 export type ViewId =
   | 'inicio'
