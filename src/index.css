@@ -12,6 +12,7 @@
 /* ===== ESTÉTICA 100% MONOCROMÁTICA: APENAS 1 BORDÔ (#3E0C15) + 1 AZUL (#B9CAD8) ===== */
 
 [data-theme='bordo-noite'] {
+  color-scheme: dark;
   --bg-app: #27070d;
   --bg-shell: #27070d;
   --bg-sidebar: #27070d;
@@ -50,6 +51,7 @@
 }
 
 [data-theme='rosa-noite'] {
+  color-scheme: dark;
   --bg-app: #1f1118;
   --bg-shell: #1f1118;
   --bg-sidebar: #190d13;
@@ -88,6 +90,7 @@
 }
 
 [data-theme='azul-editorial'] {
+  color-scheme: light;
   --bg-app: #b9cad8;
   --bg-shell: #b9cad8;
   --bg-sidebar: #b9cad8;
@@ -140,6 +143,12 @@ body,
   background: var(--bg-app);
   color: var(--text-primary);
   overscroll-behavior: none;
+}
+
+select option,
+select optgroup {
+  background-color: var(--bg-card);
+  color: var(--text-primary);
 }
 
 .font-editorial {
